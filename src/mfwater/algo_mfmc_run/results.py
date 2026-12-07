@@ -603,6 +603,28 @@ def write_summary(
 # ---------------------------------------------------------------------------
 
 
+def _values_equal(a: object, b: object) -> bool:
+    """Compare two HDF5 values; NaN equals NaN for floating-point data.
+
+    ``np.array_equal(..., equal_nan=True)`` raises ``TypeError`` for strings and other
+    non-numeric values, so NaN-aware comparison is used only if both sides are
+    floating-point or complex.
+
+    Parameters
+    ----------
+    a, b : object
+        Attribute or dataset values as returned by h5py (scalars, strings, arrays).
+
+    Returns
+    -------
+    bool
+        True if shapes and values agree.
+    """
+    x, y = np.asarray(a), np.asarray(b)
+    both_inexact = x.dtype.kind in "fc" and y.dtype.kind in "fc"
+    return bool(np.array_equal(x, y, equal_nan=both_inexact))
+
+
 def _differences(a: h5py.Group, b: h5py.Group, where: str = "/") -> list[str]:
     """Return the differences between two HDF5 groups (attributes and datasets).
 
@@ -622,7 +644,7 @@ def _differences(a: h5py.Group, b: h5py.Group, where: str = "/") -> list[str]:
     for key in sorted(set(a.attrs) | set(b.attrs)):
         if key not in a.attrs or key not in b.attrs:
             diffs.append(f"{where}@{key}: present in only one file")
-        elif not np.array_equal(a.attrs[key], b.attrs[key], equal_nan=True):
+        elif not _values_equal(a.attrs[key], b.attrs[key]):
             diffs.append(f"{where}@{key}: {a.attrs[key]!r} != {b.attrs[key]!r}")
     for key in sorted(set(a) | set(b)):
         if key not in a or key not in b:
@@ -632,7 +654,7 @@ def _differences(a: h5py.Group, b: h5py.Group, where: str = "/") -> list[str]:
         if isinstance(ia, h5py.Group) and isinstance(ib, h5py.Group):
             diffs += _differences(ia, ib, f"{where}{key}/")
         elif isinstance(ia, h5py.Dataset) and isinstance(ib, h5py.Dataset):
-            if not np.array_equal(ia[()], ib[()], equal_nan=True):
+            if not _values_equal(ia[()], ib[()]):
                 diffs.append(f"{where}{key}: data differ")
         else:
             diffs.append(f"{where}{key}: group/dataset mismatch")
