@@ -131,10 +131,9 @@ def test_manifest_stores_replicas(tmp_path: Path) -> None:
     assert stored["replicas"] == [1, 1, 1]
 
 
-def test_adding_replicas_did_not_change_the_algorithm_version() -> None:
-    # one replica per level replays as before, other values are refused by the
-    # manifest: no replay with identical settings changes
-    assert run_manager.ALGORITHM_VERSION == 4
+def test_algorithm_version_covers_replicas_and_sd_likelihood() -> None:
+    # version 5 = replicas option + standard deviation in the likelihood
+    assert run_manager.ALGORITHM_VERSION == 5
 
 
 @pytest.mark.parametrize(

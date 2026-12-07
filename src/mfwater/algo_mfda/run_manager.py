@@ -57,11 +57,12 @@ MANIFEST_NAME = "manifest.json"
 #: would then silently mix old cached evaluations with new chain logic).
 #: 1 = initial scheme, 2 = burn-in added to the chain length,
 #: 3 = MD protocol (250 ps equilibration + 1 ns production, longer minimiser cap),
-#: 4 = per-level likelihood with likelihood width t_k and finite-size correction C_k.
-#: Not bumped for the per-level ``replicas``: with one replica on every level a
-#: replay is unchanged (``test_replica_regression.py``), and any other value is
-#: a different setting, which the manifest refuses (``_STRICT_KEYS``).
-ALGORITHM_VERSION = 4
+#: 4 = per-level likelihood with likelihood width t_k and finite-size correction C_k,
+#: 5 = experimental variance of the likelihood is the squared standard deviation of
+#: the reference values instead of the squared standard error. The bump also covers
+#: the per-level ``replicas`` option merged just before: a run directory started
+#: with replicas must not be continued by code that predates it.
+ALGORITHM_VERSION = 5
 
 #: Manifest entries that must be identical for a restart (error otherwise).
 _STRICT_KEYS = (
