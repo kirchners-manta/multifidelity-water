@@ -405,8 +405,8 @@ The replicas of one evaluation run at the same time: the chain's process starts 
 Replicas therefore multiply the core-hours spent on level `k` by `M_k`, whereas the wall time of an evaluation stays that of its slowest replica, provided the job has enough cores.
 A chain evaluates one level at a time, so the number of cores a run needs at its peak is `chains * max_k(M_k * calc_cpus(N_k))`.
 For example, `--molecules 1024 128 32 --replicas 4 1 1 --chains 3` needs `3 * max(4 * 8, 1 * 2, 1 * 1) = 96` cores, which is exactly one node of Marvin (96 cores).
-`mfda-ncpu` prints this number, and `mfda-jobscript` refuses a run that needs more cores than one node has, because runs on several nodes are not supported.
-Each replica starts its own `mpirun` in the allocation, as each chain does; this has not been tested on Marvin.
+`mfda-ncpu` prints this number. A run that needs more cores than one node has is spread over several nodes by `mfda-jobscript`, see **Cluster job**.
+On one node, each replica starts its own `mpirun` in the allocation, as each chain does; this has not been tested on Marvin.
 
 Every replica is an ordinary cache entry with its own directory, its own `result.json` (`D`, seeds, wall time and CPU time of this replica) and its own MD attempts. The mean is not stored; it is formed from the entries whenever the chain asks for the value.
 Replica 0 is the evaluation of a run without replicas, with the same directory name and the same seeds. Replica `r >= 1` uses seeds derived from the SHA-256 hash of the evaluation key and `r`; its directory name is the hash of the key extended by these seeds.
@@ -448,13 +448,23 @@ With `--replicas M` (one value) the evaluation consists of `M` concurrent replic
 ```
 mfwater -a mfda-jobscript --cluster marvin -c run.toml [--jobscript run.sh]
 ```
-The settings are validated (as in `markov-chain`), `--ntasks = chains * max_k(M_k * calc_cpus(N_k))` (see **Replicas**; without replicas this is `chains * calc_cpus(N_1)`) is checked against `cores_per_node` (all chains and their replicas share one node), and the script calls `mfwater -a markov-chain -c <absolute path of run.toml>`.
+The settings are validated (as in `markov-chain`), `--ntasks = chains * max_k(M_k * calc_cpus(N_k))` (see **Replicas**; without replicas this is `chains * calc_cpus(N_1)`) is compared with `cores_per_node`, and the script calls `mfwater -a markov-chain -c <absolute path of run.toml>`.
 `--lammps-cmd` is taken from the cluster profile unless `run.toml` sets `lammps_cmd` (the run TOML wins). The job name is the basename of `--workdir`.
 The default output is `run-mfda-<cluster>.sh` in the current directory; an existing file is never overwritten. Restart = resubmit the script.
 `mfwater -a mfda-ncpu --molecules 1000 500 100 --chains 4 [--replicas ...]` prints the number of tasks only.
 
+**Runs on several nodes.** If the number of tasks fits on one node, the script asks for `--ntasks=<tasks>` and `--nodes=1`, and all MD runs use the `[lammps] cmd` of the profile.
+If it does not fit and the profile has `[lammps] cmd_multi_node`, the script asks for `--nodes=<n>` and `--ntasks-per-node=<t>` and passes `cmd_multi_node` as `--lammps-cmd`.
+Each MD run must fit on one node as a whole, and at the peak all chains may be on the same level. Therefore `n` is the smallest number of nodes, and `t` the smallest number of tasks per node, such that on every level `k` the `n` nodes hold at least `chains * M_k` runs of `calc_cpus(N_k)` cores each.
+For example, 12 chains with `--replicas 10 10 10` and `--molecules 1024 128 32` give 120 runs of 8 cores on the first level, that is 10 nodes of 96 tasks.
+A single MD run that needs more cores than a node has is an error.
+On Marvin, `cmd_multi_node` is `srun --exact -N1 -n {ncpu} --mpi=pmix lmp -i {input}`, which starts every MD run through `srun` on one node.
+It was tested in Slurm job 29541810 (2026-12-07, 2 nodes with 4 tasks each, module `LAMMPS/23Jun2022-foss-2022a-kokkos`): four concurrent 2-rank runs were placed two per node and all ended with exit code 0. The `srun` option `--mpi=pmi2` fails in `MPI_Init` with this module. The runs print harmless PMIx messages to stderr.
+Two limitations remain. First, TRAVIS and msdiff are started by the Python process and not through `cmd_multi_node`, so they run in the batch step on the first node. Second, `srun` waits when no node has enough free tasks, so an MD run can start later than the other replicas of its evaluation.
+If the run TOML sets `lammps_cmd`, it wins as before, and `mfda-jobscript` prints a warning (`Warning: ...`) because this command must place each MD run on a single node.
+
 **Adding a cluster.** Add one TOML file (copy `src/mfwater/algo_mfda/data/clusters/marvin.toml`), or pass it with `--cluster-file my_cluster.toml`.
-It defines `scheduler` (currently only `slurm`; the script comes from `data/jobscript_<scheduler>.sh.template`), `cores_per_node`, the scheduler table (`[slurm]`: `partition`, `account`, `time`, `extra`), `[environment] setup` (shell snippet; it should set `MFWATER` to the `mfwater` executable) and `[lammps] cmd` (with `{ncpu}` and `{input}`).
+It defines `scheduler` (currently only `slurm`; the script comes from `data/jobscript_<scheduler>.sh.template`), `cores_per_node`, the scheduler table (`[slurm]`: `partition`, `account`, `time`, `extra`), `[environment] setup` (shell snippet; it should set `MFWATER` to the `mfwater` executable), `[lammps] cmd` (with `{ncpu}` and `{input}`) and, optionally, `[lammps] cmd_multi_node` (same placeholders; without it, a run that needs more than one node is refused).
 The Marvin profile needs fftool `d89546c` or newer (`--lmp`).
 TRAVIS and msdiff are serial programs. Each chain, and each replica of a chain, runs its own TRAVIS and msdiff after its LAMMPS run has ended.
 
