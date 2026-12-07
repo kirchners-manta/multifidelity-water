@@ -161,20 +161,11 @@ class CachedForwardModel:
         """
         theta = _check_theta(theta)
         key = self.make_key(n_molecules, theta, seeds)
-        if key in self._memo:
-            self.n_hits += 1
-            return self._memo[key]
+        cached = self._lookup(key)
+        if cached is not None:
+            return cached
 
         entry = self.cache_dir / f"N{key[0]}" / key_hash(key)
-        result_file = entry / "result.json"
-        if result_file.exists():
-            d = self._read_result(
-                result_file, key, getattr(self.model, "orthoboxy", None)
-            )
-            self._memo[key] = d
-            self.n_hits += 1
-            return d
-
         entry.mkdir(parents=True, exist_ok=True)
         start = time.perf_counter()
         if seeds is None:
@@ -189,6 +180,67 @@ class CachedForwardModel:
         self._write_result(entry, key, theta, d, wall)
         self._memo[key] = d
         self.n_computed += 1
+        return d
+
+    def lookup(
+        self,
+        n_molecules: int,
+        theta: np.ndarray,
+        seeds: tuple[int, int] | None = None,
+    ) -> float | None:
+        """Return D if the evaluation is in the memo or on disk, without computing.
+
+        A value found counts as a hit (``n_hits``), like in :meth:`__call__`.
+
+        Parameters
+        ----------
+        n_molecules : int
+            Number of molecules.
+        theta : np.ndarray
+            Parameters ``(epsilon_OO, sigma_OO, q_O)``.
+        seeds : tuple[int, int] | None, optional
+            Explicit ``(packmol_seed, velocity_seed)``.
+
+        Returns
+        -------
+        float | None
+            Diffusion coefficient in 1e-9 m^2/s, or None if there is no result.
+
+        Raises
+        ------
+        ValueError
+            If ``theta`` or ``seeds`` are invalid or a stored result is
+            inconsistent.
+        """
+        return self._lookup(self.make_key(n_molecules, _check_theta(theta), seeds))
+
+    def _lookup(self, key: EvaluationKey) -> float | None:
+        """Return the stored D of a key from the memo or from disk.
+
+        Parameters
+        ----------
+        key : tuple
+            Evaluation key.
+
+        Returns
+        -------
+        float | None
+            The stored diffusion coefficient, or None if there is no result.
+
+        Raises
+        ------
+        ValueError
+            If the stored result is inconsistent (see :meth:`_read_result`).
+        """
+        if key in self._memo:
+            self.n_hits += 1
+            return self._memo[key]
+        result_file = self.cache_dir / f"N{key[0]}" / key_hash(key) / "result.json"
+        if not result_file.exists():
+            return None
+        d = self._read_result(result_file, key, getattr(self.model, "orthoboxy", None))
+        self._memo[key] = d
+        self.n_hits += 1
         return d
 
     @staticmethod
