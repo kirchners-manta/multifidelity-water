@@ -2,7 +2,7 @@
 
 A cluster is described by a small TOML profile (``data/clusters/<name>.toml``)
 holding the scheduler header values, the environment setup and the LAMMPS launch
-command. The job script itself comes from one template per scheduler
+commands (one for runs on one node, optionally one for runs on several nodes). The job script itself comes from one template per scheduler
 (``data/jobscript_<scheduler>.sh.template``). Adding a cluster therefore means
 adding one TOML file (or passing ``--cluster-file``).
 """
@@ -10,6 +10,7 @@ adding one TOML file (or passing ``--cluster-file``).
 from __future__ import annotations
 
 import argparse
+import math
 import shlex
 import tomllib
 from dataclasses import dataclass, field
@@ -36,14 +37,20 @@ class ClusterProfile:
     scheduler : str
         Batch scheduler, one of `SUPPORTED_SCHEDULERS`.
     cores_per_node : int
-        Cores of one node; all chains of a run and their replicas share one
-        node.
+        Cores of one node. A run that needs no more cores than this shares one
+        node; a larger run is spread over several nodes, each MD run on one node
+        (see `node_layout`).
     header : dict[str, Any]
         Scheduler specific values (the ``[slurm]`` table for Slurm).
     setup : str
         Shell snippet that prepares the environment (modules, conda, PATH).
     lammps_cmd : str
-        LAMMPS launch command with the placeholders ``{ncpu}`` and ``{input}``.
+        LAMMPS launch command with the placeholders ``{ncpu}`` and ``{input}``,
+        used when the run fits on one node.
+    lammps_cmd_multi_node : str
+        LAMMPS launch command with the same placeholders, used when the run needs
+        more than one node; it must place each MD run on a single node. Empty if
+        the cluster has no such command.
     """
 
     name: str
@@ -52,6 +59,7 @@ class ClusterProfile:
     header: dict[str, Any] = field(default_factory=dict)
     setup: str = ""
     lammps_cmd: str = ""
+    lammps_cmd_multi_node: str = ""
 
 
 def load_profile(
@@ -76,7 +84,7 @@ def load_profile(
     ValueError
         If neither or both of ``cluster`` and ``cluster_file`` are given, the
         built-in profile does not exist, or the profile is invalid (unknown
-        scheduler, missing keys, LAMMPS command without placeholders).
+        scheduler, missing keys, a LAMMPS command without placeholders).
     FileNotFoundError
         If ``cluster_file`` does not exist.
     """
@@ -110,11 +118,16 @@ def load_profile(
     for key in ("partition", "time"):
         if key not in header:
             raise ValueError(f"Missing '{key}' in table [{scheduler}] of {path}.")
-    cmd = data.get("lammps", {}).get("cmd", "")
-    if "{ncpu}" not in cmd or "{input}" not in cmd:
-        raise ValueError(
-            f"[lammps] cmd in {path} must contain the placeholders {{ncpu}} and {{input}}."
-        )
+    lammps = data.get("lammps", {})
+    cmd = lammps.get("cmd", "")
+    cmd_multi_node = lammps.get("cmd_multi_node", "")
+    for key, value in (("cmd", cmd), ("cmd_multi_node", cmd_multi_node)):
+        # cmd_multi_node is optional: an empty value means "not available"
+        if (key == "cmd" or value) and not ("{ncpu}" in value and "{input}" in value):
+            raise ValueError(
+                f"[lammps] {key} in {path} must contain the placeholders "
+                "{ncpu} and {input}."
+            )
     return ClusterProfile(
         name=name,
         scheduler=scheduler,
@@ -122,10 +135,60 @@ def load_profile(
         header=dict(header),
         setup=str(data.get("environment", {}).get("setup", "")).strip("\n"),
         lammps_cmd=cmd,
+        lammps_cmd_multi_node=cmd_multi_node,
     )
 
 
-def _slurm_header(profile: ClusterProfile, ntasks: int, job_name: str) -> str:
+def node_layout(
+    levels: list[tuple[int, int, int]], chains: int, cores_per_node: int
+) -> tuple[int, int]:
+    """Return the number of nodes and the tasks per node of an MFDA run.
+
+    Each MD run must fit on one node as a whole, and at the peak all chains may
+    be on the same level. The result is the smallest number of nodes and, for
+    this number, the smallest tasks per node ``t`` such that for every level
+    ``k``: ``nodes * (t // cpus_k) >= chains * M_k`` and ``t <= cores_per_node``.
+
+    Parameters
+    ----------
+    levels : list[tuple[int, int, int]]
+        Per level ``(N_k, M_k, cpus_k)``, see
+        :func:`~.run_manager.cpus_per_level`.
+    chains : int
+        Number of Markov chains.
+    cores_per_node : int
+        Cores of one node.
+
+    Returns
+    -------
+    tuple[int, int]
+        ``(nodes, tasks_per_node)``.
+
+    Raises
+    ------
+    ValueError
+        If one MD run alone needs more cores than a node has.
+    """
+    largest = max(cpus for _, _, cpus in levels)
+    if largest > cores_per_node:
+        raise ValueError(
+            f"One MD run needs {largest} cores, a node has {cores_per_node}."
+        )
+    nodes = 1
+    while True:
+        # runs per node needed on level k: ceil(chains * M_k / nodes)
+        tasks = max(cpus * math.ceil(chains * m / nodes) for _, m, cpus in levels)
+        if tasks <= cores_per_node:
+            return nodes, tasks
+        nodes += 1
+
+
+def _slurm_header(
+    profile: ClusterProfile,
+    ntasks: int,
+    job_name: str,
+    layout: tuple[int, int] | None = None,
+) -> str:
     """Return the ``#SBATCH`` lines of a Slurm job script.
 
     Parameters
@@ -133,9 +196,12 @@ def _slurm_header(profile: ClusterProfile, ntasks: int, job_name: str) -> str:
     profile : ClusterProfile
         Cluster profile (``[slurm]`` table in ``header``).
     ntasks : int
-        Number of MPI tasks.
+        Number of MPI tasks (all on one node); ignored if ``layout`` is given.
     job_name : str
         Slurm job name.
+    layout : tuple[int, int], optional
+        ``(nodes, tasks_per_node)`` of a run on several nodes. Default: one
+        node with ``ntasks`` tasks.
 
     Returns
     -------
@@ -146,11 +212,17 @@ def _slurm_header(profile: ClusterProfile, ntasks: int, job_name: str) -> str:
     lines = [f"#SBATCH --partition={h['partition']}"]
     if "account" in h:
         lines.append(f"#SBATCH --account={h['account']}")
-    # one node: every chain starts its own mpirun (one per replica) from the
-    # same allocation
+    if layout is None:
+        # one node: every chain starts its own mpirun (one per replica) from
+        # the same allocation
+        lines += [f"#SBATCH --ntasks={ntasks}", "#SBATCH --nodes=1"]
+    else:
+        nodes, tasks_per_node = layout
+        lines += [
+            f"#SBATCH --nodes={nodes}",
+            f"#SBATCH --ntasks-per-node={tasks_per_node}",
+        ]
     lines += [
-        f"#SBATCH --ntasks={ntasks}",
-        "#SBATCH --nodes=1",
         f"#SBATCH --time={h['time']}",
         f"#SBATCH --job-name={job_name}",
     ]
@@ -165,6 +237,8 @@ def render_jobscript(
     run_toml: Path,
     set_lammps_cmd: bool,
     template: str | None = None,
+    layout: tuple[int, int] | None = None,
+    lammps_cmd: str | None = None,
 ) -> str:
     """Fill the job script template of the scheduler of ``profile``.
 
@@ -173,7 +247,7 @@ def render_jobscript(
     profile : ClusterProfile
         Cluster profile.
     ntasks : int
-        Number of MPI tasks.
+        Number of MPI tasks (all on one node); ignored if ``layout`` is given.
     job_name : str
         Job name.
     run_toml : Path
@@ -185,6 +259,10 @@ def render_jobscript(
         File name of the template in ``data/``. Default: the MFDA template of the
         scheduler (``jobscript_<scheduler>.sh.template``). The MFMC job script uses
         ``jobscript_<scheduler>_mfmc.sh.template``.
+    layout : tuple[int, int], optional
+        ``(nodes, tasks_per_node)`` of a run on several nodes. Default: one node.
+    lammps_cmd : str, optional
+        LAMMPS command for ``--lammps-cmd``. Default: ``profile.lammps_cmd``.
 
     Returns
     -------
@@ -195,10 +273,13 @@ def render_jobscript(
     text = (_DATA_DIR / template_name).read_text()
     option = ""
     if set_lammps_cmd:
-        option = f" \\\n    --lammps-cmd {shlex.quote(profile.lammps_cmd)}"
+        cmd = profile.lammps_cmd if lammps_cmd is None else lammps_cmd
+        option = f" \\\n    --lammps-cmd {shlex.quote(cmd)}"
     # plain replace (not str.format): the setup snippet contains shell braces
     return (
-        text.replace("@SBATCH_HEADER@", _slurm_header(profile, ntasks, job_name))
+        text.replace(
+            "@SBATCH_HEADER@", _slurm_header(profile, ntasks, job_name, layout)
+        )
         .replace("@ENVIRONMENT_SETUP@", profile.setup)
         .replace("@RUN_TOML@", shlex.quote(str(run_toml)))
         .replace("@LAMMPS_OPTION@", option)
@@ -210,8 +291,12 @@ def mfda_jobscript(args: argparse.Namespace) -> int:
 
     The run settings are validated with :func:`build_config`; the number of
     tasks is the peak of the run (:func:`~.run_manager.required_cpus`:
-    ``chains * max_k(replicas_k * calc_cpus(N_k))``) and must fit on one node.
-    Runs on several nodes are not supported.
+    ``chains * max_k(replicas_k * calc_cpus(N_k))``). If the peak fits on one
+    node, the script asks for one node and uses the ``cmd`` of the profile. If
+    not, and the profile has ``[lammps] cmd_multi_node``, the script asks for the
+    nodes and tasks per node of :func:`node_layout` and uses that command, which
+    places every MD run on one node. A ``lammps_cmd`` in the run TOML wins in
+    both cases; then a warning is printed if several nodes are needed.
 
     Parameters
     ----------
@@ -228,7 +313,8 @@ def mfda_jobscript(args: argparse.Namespace) -> int:
     ------
     ValueError
         If ``-c`` is missing, the cluster profile or the run settings are
-        invalid, or the tasks do not fit on one node.
+        invalid, or the tasks do not fit on one node and the profile has no
+        ``cmd_multi_node``.
     FileExistsError
         If the output file exists (it is never overwritten).
     """
@@ -237,30 +323,54 @@ def mfda_jobscript(args: argparse.Namespace) -> int:
     profile = load_profile(args.cluster, args.cluster_file)
     build_config(args)  # raises on invalid algorithm settings
     ntasks = required_cpus(args)
+    layout = None
     if ntasks > profile.cores_per_node:
-        levels = ", ".join(
-            f"N={n}: {m} x {cpus} = {m * cpus}" for n, m, cpus in cpus_per_level(args)
-        )
-        raise ValueError(
-            f"{ntasks} tasks do not fit on one node of '{profile.name}' "
-            f"({profile.cores_per_node} cores). The peak of the run is "
-            f"{int(args.n_chains)} chain(s) x {ntasks // int(args.n_chains)} cores, "
-            "the largest product of replicas and CPUs per MD run over the levels "
-            f"({levels}). Runs on several nodes are not supported; reduce --chains "
-            "or --replicas."
+        if not profile.lammps_cmd_multi_node:
+            levels = ", ".join(
+                f"N={n}: {m} x {cpus} = {m * cpus}"
+                for n, m, cpus in cpus_per_level(args)
+            )
+            raise ValueError(
+                f"{ntasks} tasks do not fit on one node of '{profile.name}' "
+                f"({profile.cores_per_node} cores). The peak of the run is "
+                f"{int(args.n_chains)} chain(s) x {ntasks // int(args.n_chains)} "
+                "cores, the largest product of replicas and CPUs per MD run over "
+                f"the levels ({levels}). The profile has no multi-node command: "
+                "add [lammps] cmd_multi_node to it, or reduce --chains or "
+                "--replicas."
+            )
+        layout = node_layout(
+            cpus_per_level(args), int(args.n_chains), profile.cores_per_node
         )
 
     run_toml = Path(args.config).resolve()
     with open(run_toml, "rb") as f:
         run_keys = {k.replace("-", "_") for k in tomllib.load(f)}
     job_name = Path(args.workdir).resolve().name
+    set_cmd = "lammps_cmd" not in run_keys
+    if layout is not None and not set_cmd:
+        print(
+            f"Warning: {run_toml.name} sets lammps_cmd and the run needs "
+            f"{layout[0]} nodes: this command must place each MD run on a "
+            "single node."
+        )
     text = render_jobscript(
-        profile, ntasks, job_name, run_toml, "lammps_cmd" not in run_keys
+        profile,
+        ntasks,
+        job_name,
+        run_toml,
+        set_cmd,
+        layout=layout,
+        lammps_cmd=profile.lammps_cmd_multi_node if layout else None,
     )
 
     out = Path(args.jobscript or f"run-mfda-{profile.name}.sh")
     # mode "x" fails if the file exists: never overwrite a job script
     with open(out, "x", encoding="utf-8") as f:
         f.write(text)
-    print(f"Wrote {out} ({ntasks} tasks, job name '{job_name}').")
+    if layout is None:
+        size = f"{ntasks} tasks"
+    else:
+        size = f"{layout[0]} nodes x {layout[1]} tasks per node"
+    print(f"Wrote {out} ({size}, job name '{job_name}').")
     return 0

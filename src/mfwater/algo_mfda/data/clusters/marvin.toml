@@ -2,8 +2,8 @@
 # `mfwater -a mfda-jobscript --cluster-file my_cluster.toml -c run.toml`.
 scheduler = "slurm"
 
-# Cores of one node of the partition below; all chains and their replicas share
-# one node, so the total number of MPI tasks must fit. Source: `sinfo -p intelsr_long -o "%c"` (2026-10-12).
+# Cores of one node of the partition below. A run whose MPI tasks fit on one node uses one
+# node; a larger run is spread over several nodes (see cmd_multi_node). Source: `sinfo -p intelsr_long -o "%c"` (2026-10-12).
 cores_per_node = 96
 
 [slurm]
@@ -34,6 +34,10 @@ export PATH="${SHIM}:$HOME/bin:$PATH"   # fftool, packmol, travis
 
 [lammps]
 # Several chains (and the replicas of one chain) call mpirun concurrently. Open MPI would bind each mpirun to the
-# same first cores, hence --bind-to none. Alternative (untested):
-#   srun --exact -n {ncpu} lmp -i {input}
+# same first cores, hence --bind-to none.
 cmd = "mpirun --bind-to none -np {ncpu} lmp -i {input}"
+# Optional. Used instead of cmd when a run needs more than one node. -N1 keeps each MD run on
+# one node. Tested with job 29541810 (2026-12-07); --mpi=pmi2 fails with this LAMMPS module
+# (MPI_Init). Limitations: TRAVIS and msdiff still run in the batch step on the first node;
+# a run waits when no node has enough free tasks.
+cmd_multi_node = "srun --exact -N1 -n {ncpu} --mpi=pmix lmp -i {input}"
