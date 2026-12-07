@@ -12,6 +12,7 @@ from .forward_model import (
     derive_seeds,
     evaluation_key,
     key_hash,
+    replica_seeds,
 )
 from .lammps_log import LammpsCost, parse_lammps_log
 from .pipeline import MDForwardModel
@@ -24,6 +25,7 @@ from .protocol import (
     MDProtocol,
     get_protocol,
 )
+from .replicas import ReplicatedForwardModel
 from .system import calc_box_size, calc_cpus
 
 __all__ = [
@@ -38,6 +40,7 @@ __all__ = [
     "PROTOCOLS",
     "PoolResult",
     "PoolStatus",
+    "ReplicatedForwardModel",
     "Task",
     "run_pool",
     "MDForwardModel",
@@ -48,4 +51,5 @@ __all__ = [
     "get_protocol",
     "key_hash",
     "parse_lammps_log",
+    "replica_seeds",
 ]

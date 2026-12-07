@@ -2,8 +2,8 @@
 # `mfwater -a mfda-jobscript --cluster-file my_cluster.toml -c run.toml`.
 scheduler = "slurm"
 
-# Cores of one node of the partition below; all chains share one node, so the
-# total number of MPI tasks must fit. Source: `sinfo -p intelsr_long -o "%c"` (2026-10-12).
+# Cores of one node of the partition below; all chains and their replicas share
+# one node, so the total number of MPI tasks must fit. Source: `sinfo -p intelsr_long -o "%c"` (2026-10-12).
 cores_per_node = 96
 
 [slurm]
@@ -33,7 +33,7 @@ export PATH="${SHIM}:$HOME/bin:$PATH"   # fftool, packmol, travis
 """
 
 [lammps]
-# Several chains call mpirun concurrently. Open MPI would bind each mpirun to the
+# Several chains (and the replicas of one chain) call mpirun concurrently. Open MPI would bind each mpirun to the
 # same first cores, hence --bind-to none. Alternative (untested):
 #   srun --exact -n {ncpu} lmp -i {input}
 cmd = "mpirun --bind-to none -np {ncpu} lmp -i {input}"

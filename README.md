@@ -387,6 +387,7 @@ Arguments (defaults in brackets):
 - `--mcsubchainlength` [10]: subchain lengths for levels `2..eta`; one value is used for all levels, otherwise `len(--molecules) - 1` values.
 - `--likelihood-widths` (required, no default): likelihood width `t_k` of the likelihood per level, level 1 first, in 1e-9 m^2/s; exactly `len(--molecules)` values (an error otherwise), each `>= 0`. This is the width *added* to the likelihood, not the MD noise `s_k` itself: the cached noisy `D` already averages the chain over the MD noise, so widening a level by `s_k` counts that noise twice on that level. Use `t_1 = 0` on the finest level and `t_k = s_k` on the coarse levels, where it only serves mixing (see the SI of paper II).
 - `--fs-correction {yeh-hummer,none}` (required, no default): finite-size correction `C_k`, added to the simulated `D` on **every** level (also the finest). `yeh-hummer`: `C_k = xi k_B T / (6 pi eta L_k)` with `xi = 2.837297`, `T = 298.15 K`, `eta = 0.89e-3 Pa s` (constants, the values of the msdiff call of paper I) and `L_k` the cubic box length of level `k`, so `C_k` depends on `N_k` but not on the force field parameters; `0` for `--orthoboxy` (OrthoBoXY corrects the finite-size effect itself). `none`: `C_k = 0`.
+- `--replicas` [1 on every level]: number of replicas `M_k` per forward evaluation on each level, level 1 first; exactly `len(--molecules)` integers, each `>= 1` (an error otherwise; a single value is not repeated for all levels). A replica is an independent MD run of the same parameter set with other seeds; the chain uses the mean `D` of the replicas, see **Replicas** below.
 - `--params {lj,q,lj-q}` [`lj`]: calibrated parameters, the others stay at the OPC3 value.
 - `--seed` [random, printed and stored in the manifest], `--orthoboxy` (tetragonal OrthoBoXY boxes, see below), `--lammps-cmd` [`mpirun -np {ncpu} lmp -i {input}`], `--print-level {0,1}` [0] (0 = silent, 1 = debug output of the MFDA chains; also settable as `print_level = 1` in the TOML file).
 - `-o` [`default.hdf5`]: name of the combined summary file inside `--workdir` (an absolute path is used as is).
@@ -395,11 +396,29 @@ Likelihood of level `k` for the cached diffusion coefficient `D` (terms independ
 `log L_k(D) = -(Dbar_exp - (D + C_k))^2 / (2 (sigma_exp^2 / alpha + t_k^2))`,
 with `Dbar_exp` the mean, `sigma_exp` the standard deviation (`ddof=0`) and `alpha` the number of the reference values (`constants.TARGET_DIFFUSION_COEFFICIENT`). The delayed-acceptance ratio of level `i` uses the `t_k`, `C_k` of level `i` for the fine and of level `i+1` for the coarse factors. `D` is cached as before; `t_k` and `C_k` are applied afterwards. The options, the resolved `C_k` (`fs_corrections`) and `algorithm_version` 4 are stored in the manifest and compared strictly on a restart. Also usable in the TOML file: `likelihood-widths = [...]`, `fs-correction = "yeh-hummer"`; `mfda-jobscript` validates both.
 
+**Replicas.** The diffusion coefficient `D` from one MD run is noisy, and the chain stores one such value per parameter set and level.
+To reduce this noise, `--replicas M_1 ... M_eta` (TOML: `replicas = [4, 1, 1]`) replaces the single MD run of a forward evaluation on level `k` by `M_k` independent MD runs of the same parameter set, called replicas, which differ only in the seeds of packmol (initial positions) and of the LAMMPS velocities.
+The chain receives the mean of their `D` values. For independent runs with equal variance, the standard deviation of this mean is smaller than that of a single run by the factor `sqrt(M_k)`.
+The likelihood above is unchanged and is applied to the mean; `--replicas` and `--likelihood-widths` are independent settings, and neither is derived from data.
+
+The replicas of one evaluation run at the same time: the chain's process starts one thread per replica, and each thread runs its own LAMMPS, TRAVIS and msdiff.
+Replicas therefore multiply the core-hours spent on level `k` by `M_k`, whereas the wall time of an evaluation stays that of its slowest replica, provided the job has enough cores.
+A chain evaluates one level at a time, so the number of cores a run needs at its peak is `chains * max_k(M_k * calc_cpus(N_k))`.
+For example, `--molecules 1024 128 32 --replicas 4 1 1 --chains 3` needs `3 * max(4 * 8, 1 * 2, 1 * 1) = 96` cores, which is exactly one node of Marvin (96 cores).
+`mfda-ncpu` prints this number, and `mfda-jobscript` refuses a run that needs more cores than one node has, because runs on several nodes are not supported.
+Each replica starts its own `mpirun` in the allocation, as each chain does; this has not been tested on Marvin.
+
+Every replica is an ordinary cache entry with its own directory, its own `result.json` (`D`, seeds, wall time and CPU time of this replica) and its own MD attempts. The mean is not stored; it is formed from the entries whenever the chain asks for the value.
+Replica 0 is the evaluation of a run without replicas, with the same directory name and the same seeds. Replica `r >= 1` uses seeds derived from the SHA-256 hash of the evaluation key and `r`; its directory name is the hash of the key extended by these seeds.
+With one replica on every level, which is the default, a run uses the same cache directories and seeds and gives the same results as before the option existed.
+The numbers of cached and computed evaluations that are printed per chain count cache entries, so every replica counts once.
+
 Run directory:
 ```
 manifest.json                 arguments, seed, algorithm and package version, git hash
 cache/chain_000/N{n}/{key_hash}/result.json
 cache/chain_000/N{n}/{key_hash}/attempt_{k}/{siminp,simout,msd}/
+                              one {key_hash} directory per replica of a parameter set
 chain_000.hdf5, ...           samples/proposals per level (post-burn-in), estimator; attributes
                               n_burnin (B), chain_length (M_1), n_steps_total (B + M_1)
 default.hdf5                  per-chain estimators, mean, between-chain standard deviation
@@ -411,30 +430,33 @@ Nothing is overwritten or deleted. Existing result files are refused.
 **Restart.** Rerun the same command (on Marvin: resubmit the same job script).
 Chains with an existing `chain_{c:03d}.hdf5` are skipped; the others are replayed from the start with the same seed, and every evaluation with a `result.json` in the cache returns instantly (the number of cached/computed evaluations is printed per chain).
 The arguments and an internal `algorithm_version` (bumped when a code change alters the results of a replay) are compared with `manifest.json`; on a mismatch the run aborts (use a new `--workdir`). A manifest without `algorithm_version` counts as version 1 and is refused.
+`replicas` is one of the compared arguments: a restart with other values aborts. A manifest written before `--replicas` existed has no such entry and counts as one replica on every level.
+If a run was interrupted while only some replicas of an evaluation had finished, the restart reads the finished replicas from the cache and computes only the missing ones.
 A different git hash, uncommitted changes (`git_dirty`) or a different package version only print a `Warning:`; you are responsible for the change not affecting results. `--lammps-cmd` and the print level are stored but not compared (e.g. `mpirun` -> `srun` between restarts).
 An interrupted MD evaluation leaves its `attempt_{k}` directory in place (never modified). The MFDA LAMMPS input `src/mfwater/md/data/input_mfda.lmp` is the paper-I protocol plus `restart 100000 restart.*` (a restart file every 100 ps, named by timestep, so none is overwritten) and `run ... upto` (absolute timesteps 250 000 and 1 250 000: 0.25 ns equilibration and 1 ns production at 1 fs).
 If the newest attempt of an evaluation has no finished analysis but has restart files, the next attempt `attempt_{k+1}` resumes from the newest one instead of starting over: it reads `siminp/input_resume.lmp` (generated; `read_restart`, then the settings a restart file does not store, same `fTHERMO` fix ID), and records the source in `attempt_{k+1}/resume_from.txt`.
 Several interruptions in a row are followed back through `resume_from.txt`. A restart file is used only if its size equals that of the next-older one (all restart files of an evaluation have the same size); a smaller, probably truncated newest file (e.g. job killed while writing) is skipped with a `Warning:` and never modified or deleted, and without any valid restart file the evaluation starts fresh in a new attempt. This size check is a heuristic (see `select_restart_file`). Without any restart file the evaluation starts fresh in a new attempt, as before.
 For a resumed evaluation the production trajectory is spread over several attempts; TRAVIS reads the new file `msd/prod_combined.lammpstrj` (frames of the earlier attempts below the restart step plus all frames of the resumed run, 1001 frames, spacing 1000 steps; the build fails if there is a gap).
 `result.json` lists all attempts used in `attempt_dirs` (`attempt_dir` is the last one).
-A resumed trajectory is not bitwise identical to an uninterrupted one (neighbour lists, PPPM, MPI layout); this is acceptable because every (N, theta) is evaluated once.
+A resumed trajectory is not bitwise identical to an uninterrupted one (neighbour lists, PPPM, MPI layout); this is acceptable because every (N, theta), and with replicas every replica of it, is evaluated once.
 A run whose summary file exists is complete and is refused.
 
 **Smoke test.** `mfwater -a mfda-smoke --forward-model md --molecules 32 --workdir ./smoke_run` runs one MD evaluation at the OPC3 parameters and prints D.
+With `--replicas M` (one value) the evaluation consists of `M` concurrent replicas and the printed `D` is their mean, which tests that the allocation can run `M` LAMMPS instances side by side.
 
 **Cluster job.** Put all run settings in a run TOML (`run.toml`) and generate the job script:
 ```
 mfwater -a mfda-jobscript --cluster marvin -c run.toml [--jobscript run.sh]
 ```
-The settings are validated (as in `markov-chain`), `--ntasks = chains * calc_cpus(N_1)` is checked against `cores_per_node` (all chains share one node), and the script calls `mfwater -a markov-chain -c <absolute path of run.toml>`.
+The settings are validated (as in `markov-chain`), `--ntasks = chains * max_k(M_k * calc_cpus(N_k))` (see **Replicas**; without replicas this is `chains * calc_cpus(N_1)`) is checked against `cores_per_node` (all chains and their replicas share one node), and the script calls `mfwater -a markov-chain -c <absolute path of run.toml>`.
 `--lammps-cmd` is taken from the cluster profile unless `run.toml` sets `lammps_cmd` (the run TOML wins). The job name is the basename of `--workdir`.
 The default output is `run-mfda-<cluster>.sh` in the current directory; an existing file is never overwritten. Restart = resubmit the script.
-`mfwater -a mfda-ncpu --molecules 1000 500 100 --chains 4` prints the number of tasks only.
+`mfwater -a mfda-ncpu --molecules 1000 500 100 --chains 4 [--replicas ...]` prints the number of tasks only.
 
 **Adding a cluster.** Add one TOML file (copy `src/mfwater/algo_mfda/data/clusters/marvin.toml`), or pass it with `--cluster-file my_cluster.toml`.
 It defines `scheduler` (currently only `slurm`; the script comes from `data/jobscript_<scheduler>.sh.template`), `cores_per_node`, the scheduler table (`[slurm]`: `partition`, `account`, `time`, `extra`), `[environment] setup` (shell snippet; it should set `MFWATER` to the `mfwater` executable) and `[lammps] cmd` (with `{ncpu}` and `{input}`).
 The Marvin profile needs fftool `d89546c` or newer (`--lmp`).
-TRAVIS and msdiff run serially inside each chain.
+TRAVIS and msdiff are serial programs. Each chain, and each replica of a chain, runs its own TRAVIS and msdiff after its LAMMPS run has ended.
 
 **OrthoBoXY and msdiff.** With `--orthoboxy`, the MD forward model uses tetragonal OrthoBoXY boxes and the TRAVIS input `travis_input_msd_orthoboxy.txt` (two MSD observations, x-y and z).
 msdiff is called as in paper I, so that MFDA values are comparable to paper-I data: `msdiff -f msd_H2O_#2.csv --from-travis --hummer 298.15 0.89e-3 0.0` (cubic) or `msdiff -f msd_H2O_#2_XY.csv --from-travis --hummer 298.15 0.89e-3 0.0 --orthoboxy msd_H2O_#2_Z.csv` (OrthoBoXY); the box lengths are read from `travis.log`.

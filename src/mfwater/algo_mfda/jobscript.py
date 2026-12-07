@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from .markov_chain import build_config
-from .run_manager import required_cpus
+from .run_manager import cpus_per_level, required_cpus
 
 _DATA_DIR = Path(__file__).parent / "data"
 
@@ -36,7 +36,8 @@ class ClusterProfile:
     scheduler : str
         Batch scheduler, one of `SUPPORTED_SCHEDULERS`.
     cores_per_node : int
-        Cores of one node; all chains of a run share one node.
+        Cores of one node; all chains of a run and their replicas share one
+        node.
     header : dict[str, Any]
         Scheduler specific values (the ``[slurm]`` table for Slurm).
     setup : str
@@ -145,7 +146,8 @@ def _slurm_header(profile: ClusterProfile, ntasks: int, job_name: str) -> str:
     lines = [f"#SBATCH --partition={h['partition']}"]
     if "account" in h:
         lines.append(f"#SBATCH --account={h['account']}")
-    # one node: every chain starts its own mpirun from the same allocation
+    # one node: every chain starts its own mpirun (one per replica) from the
+    # same allocation
     lines += [
         f"#SBATCH --ntasks={ntasks}",
         "#SBATCH --nodes=1",
@@ -207,7 +209,9 @@ def mfda_jobscript(args: argparse.Namespace) -> int:
     """Write a batch job script for an MFDA run described by a run TOML.
 
     The run settings are validated with :func:`build_config`; the number of
-    tasks is ``chains * calc_cpus(N_1)`` and must fit on one node.
+    tasks is the peak of the run (:func:`~.run_manager.required_cpus`:
+    ``chains * max_k(replicas_k * calc_cpus(N_k))``) and must fit on one node.
+    Runs on several nodes are not supported.
 
     Parameters
     ----------
@@ -234,10 +238,16 @@ def mfda_jobscript(args: argparse.Namespace) -> int:
     build_config(args)  # raises on invalid algorithm settings
     ntasks = required_cpus(args)
     if ntasks > profile.cores_per_node:
+        levels = ", ".join(
+            f"N={n}: {m} x {cpus} = {m * cpus}" for n, m, cpus in cpus_per_level(args)
+        )
         raise ValueError(
-            f"{ntasks} tasks (chains x CPUs of the largest system) do not fit on one "
-            f"node of '{profile.name}' ({profile.cores_per_node} cores); "
-            "reduce --chains."
+            f"{ntasks} tasks do not fit on one node of '{profile.name}' "
+            f"({profile.cores_per_node} cores). The peak of the run is "
+            f"{int(args.n_chains)} chain(s) x {ntasks // int(args.n_chains)} cores, "
+            "the largest product of replicas and CPUs per MD run over the levels "
+            f"({levels}). Runs on several nodes are not supported; reduce --chains "
+            "or --replicas."
         )
 
     run_toml = Path(args.config).resolve()

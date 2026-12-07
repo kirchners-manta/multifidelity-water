@@ -1,0 +1,2411 @@
+{
+  "recorded_from_commit": "7930f25cb9dea07f3c162d555dcc50c1647392f3",
+  "argv": [
+    "-a",
+    "markov-chain",
+    "--molecules",
+    "64",
+    "32",
+    "16",
+    "--mcchainlength",
+    "8",
+    "--mcsubchainlength",
+    "2",
+    "3",
+    "--mcburnin",
+    "2",
+    "--params",
+    "lj-q",
+    "--likelihood-widths",
+    "0.01",
+    "0.02",
+    "0.03",
+    "--fs-correction",
+    "yeh-hummer",
+    "--seed",
+    "7",
+    "--chains",
+    "2"
+  ],
+  "combined_estimator": [
+    "0x1.4ed8124b40a1ap-3",
+    "0x1.94c0e85754d59p+1",
+    "-0x1.cc780142be79cp-1"
+  ],
+  "chains": [
+    {
+      "datasets": {
+        "contributions": "c7404487d59a08186dd28613cc8d253b93e49745e9f9ca3fc3e3a3bf1e066d5a",
+        "estimator": "8ea4aa72caf18d2a2cdd47840c940ae17625a55f22d004a3dd2c0b68080024df",
+        "proposals_level1": "9c41d6d7755e9f46cee5540d043923349e4b3f2ed4280c554ead5497db1e5feb",
+        "proposals_level2": "058f61511b98c237865e13c91502ebf9928b8672ebb91e5517bf0af14618e2f3",
+        "samples_level1": "4f74c5f41038990b8eb6b9101d7dcbf7b0f7f26957295915947da1b73b360f84",
+        "samples_level2": "1ddc5f437ea92d7a18baf0f679a5755a34cab9605140c3cccd08a586019d11b8",
+        "samples_level3": "28af2a2fc381687975d85cff55fa5028e7565cc14ca49a8c8863ecfad8736aff"
+      },
+      "estimator": [
+        "0x1.4e962dee7e6a2p-3",
+        "0x1.96a971b79fc5ap+1",
+        "-0x1.cd29f5f9ef762p-1"
+      ],
+      "entries": [
+        {
+          "dir": "N16/00a75e4b883872e4",
+          "D": "0x1.95a21cfd40c26p-1",
+          "key": [
+            16,
+            "0x1.4e4557141bab2p-3",
+            "0x1.98bc69ddffe24p+1",
+            "-0x1.cd65f8a2010b4p-1"
+          ],
+          "seeds": {
+            "packmol": 1413179134,
+            "velocity": 580817421
+          }
+        },
+        {
+          "dir": "N16/02d87a92bd5347f7",
+          "D": "0x1.4eb6a43881825p+0",
+          "key": [
+            16,
+            "0x1.4dc18d7fb6eb8p-3",
+            "0x1.96aac87bb7e00p+1",
+            "-0x1.c4bf916986098p-1"
+          ],
+          "seeds": {
+            "packmol": 1586182511,
+            "velocity": 583918632
+          }
+        },
+        {
+          "dir": "N16/09bd8f9413b85cd3",
+          "D": "0x1.4ee76802b6412p+0",
+          "key": [
+            16,
+            "0x1.4e50ca22288c7p-3",
+            "0x1.97d244a8f4654p+1",
+            "-0x1.c9dfcaed545cfp-1"
+          ],
+          "seeds": {
+            "packmol": 630434771,
+            "velocity": 2948183
+          }
+        },
+        {
+          "dir": "N16/13f9a9688c2d9ba5",
+          "D": "0x1.0b7cd4ba243dcp+0",
+          "key": [
+            16,
+            "0x1.4daf443660350p-3",
+            "0x1.960a650175f2cp+1",
+            "-0x1.d774f3a6bc87ap-1"
+          ],
+          "seeds": {
+            "packmol": 99301853,
+            "velocity": 130002987
+          }
+        },
+        {
+          "dir": "N16/177d4a4b01538856",
+          "D": "0x1.ff4cdf9ea15fcp-2",
+          "key": [
+            16,
+            "0x1.4e0e276bcb497p-3",
+            "0x1.9684832101882p+1",
+            "-0x1.d703bf558adecp-1"
+          ],
+          "seeds": {
+            "packmol": 98836355,
+            "velocity": 708529382
+          }
+        },
+        {
+          "dir": "N16/1d2aaa3a01c042b6",
+          "D": "0x1.1bb64854db319p+0",
+          "key": [
+            16,
+            "0x1.4d7473953bbd4p-3",
+            "0x1.92afd1cfe5862p+1",
+            "-0x1.dae23eb284a65p-1"
+          ],
+          "seeds": {
+            "packmol": 833365649,
+            "velocity": 1788897604
+          }
+        },
+        {
+          "dir": "N16/1d976eb4cdb6e417",
+          "D": "0x1.d21499c881c5ep-1",
+          "key": [
+            16,
+            "0x1.4ef28e5ecaac4p-3",
+            "0x1.9563f35ee3d84p+1",
+            "-0x1.c8a0c3a8806fap-1"
+          ],
+          "seeds": {
+            "packmol": 2108288686,
+            "velocity": 1297571325
+          }
+        },
+        {
+          "dir": "N16/27300a3ee51d5b08",
+          "D": "0x1.29c8052c2dfa1p+0",
+          "key": [
+            16,
+            "0x1.4c93edd9e711dp-3",
+            "0x1.98a2f1677b7d4p+1",
+            "-0x1.b3cee354eb89dp-1"
+          ],
+          "seeds": {
+            "packmol": 976973041,
+            "velocity": 1830285220
+          }
+        },
+        {
+          "dir": "N16/291c0d3814ec61f4",
+          "D": "0x1.98fa5c1aec892p-1",
+          "key": [
+            16,
+            "0x1.4f7504df7c60dp-3",
+            "0x1.9753370bc0c34p+1",
+            "-0x1.bdfd72a636891p-1"
+          ],
+          "seeds": {
+            "packmol": 1137269865,
+            "velocity": 911537246
+          }
+        },
+        {
+          "dir": "N16/2de383d3475c8add",
+          "D": "0x1.35b773ef33e8fp+0",
+          "key": [
+            16,
+            "0x1.4fa793339a3a2p-3",
+            "0x1.95561ed74f1eap+1",
+            "-0x1.c467dd36eec27p-1"
+          ],
+          "seeds": {
+            "packmol": 1070859483,
+            "velocity": 1065364255
+          }
+        },
+        {
+          "dir": "N16/2ef2cd84eccd41f4",
+          "D": "0x1.7ef3e34806cc4p-1",
+          "key": [
+            16,
+            "0x1.4daaf63d76787p-3",
+            "0x1.96f9cf4b33b88p+1",
+            "-0x1.d40864e1f4d12p-1"
+          ],
+          "seeds": {
+            "packmol": 2034536391,
+            "velocity": 1546656292
+          }
+        },
+        {
+          "dir": "N16/2f82793669dcf56f",
+          "D": "0x1.d03581200bb4ep-1",
+          "key": [
+            16,
+            "0x1.4df3aa66fd222p-3",
+            "0x1.94537cb608665p+1",
+            "-0x1.c61e50aeb3fc9p-1"
+          ],
+          "seeds": {
+            "packmol": 1555883831,
+            "velocity": 1915075403
+          }
+        },
+        {
+          "dir": "N16/301867ec280f409a",
+          "D": "0x1.da15d6776b86dp-1",
+          "key": [
+            16,
+            "0x1.4d2726bba6bf8p-3",
+            "0x1.93853c459a611p+1",
+            "-0x1.e1c443284eccdp-1"
+          ],
+          "seeds": {
+            "packmol": 2066161762,
+            "velocity": 1691984783
+          }
+        },
+        {
+          "dir": "N16/30749e7f31149f87",
+          "D": "0x1.1d8be7241c25ap+0",
+          "key": [
+            16,
+            "0x1.4e984be25642ap-3",
+            "0x1.97bcffd1c5c46p+1",
+            "-0x1.c91c8163f2542p-1"
+          ],
+          "seeds": {
+            "packmol": 377926577,
+            "velocity": 1985647126
+          }
+        },
+        {
+          "dir": "N16/3840b5ed9c3b0278",
+          "D": "0x1.fe38ad90c8c11p-1",
+          "key": [
+            16,
+            "0x1.4e12f66638c2ep-3",
+            "0x1.98200769848acp+1",
+            "-0x1.c7a9c215236c7p-1"
+          ],
+          "seeds": {
+            "packmol": 261216144,
+            "velocity": 1167504705
+          }
+        },
+        {
+          "dir": "N16/3954db5b01faa6f4",
+          "D": "0x1.5502c06aa5504p-1",
+          "key": [
+            16,
+            "0x1.4ed214b7f2e79p-3",
+            "0x1.9562caae66cf6p+1",
+            "-0x1.d44516131928dp-1"
+          ],
+          "seeds": {
+            "packmol": 1007765827,
+            "velocity": 386805275
+          }
+        },
+        {
+          "dir": "N16/42b0bcca5138e35d",
+          "D": "0x1.d94808ed7d2f4p-1",
+          "key": [
+            16,
+            "0x1.4d0b4d625d8e2p-3",
+            "0x1.994f47e03da49p+1",
+            "-0x1.b38fc652d927dp-1"
+          ],
+          "seeds": {
+            "packmol": 1876033155,
+            "velocity": 2020910301
+          }
+        },
+        {
+          "dir": "N16/45b24ba146bdc395",
+          "D": "0x1.29c6d1ff6512ep-1",
+          "key": [
+            16,
+            "0x1.4e9ae6c80d2e5p-3",
+            "0x1.974f744f0428cp+1",
+            "-0x1.c1528356e3d5cp-1"
+          ],
+          "seeds": {
+            "packmol": 143857257,
+            "velocity": 330567717
+          }
+        },
+        {
+          "dir": "N16/474086b52d7dc834",
+          "D": "0x1.f685402a513e6p-1",
+          "key": [
+            16,
+            "0x1.4e7c6328b75d3p-3",
+            "0x1.975d02ea92deap+1",
+            "-0x1.bd263e929ffa1p-1"
+          ],
+          "seeds": {
+            "packmol": 1736422167,
+            "velocity": 774805538
+          }
+        },
+        {
+          "dir": "N16/4805d11138bfafc5",
+          "D": "0x1.1945d4af0b21ap+0",
+          "key": [
+            16,
+            "0x1.4f2e418bdfcd0p-3",
+            "0x1.95319a6df4c0ap+1",
+            "-0x1.d863065f0312ap-1"
+          ],
+          "seeds": {
+            "packmol": 1359089259,
+            "velocity": 820042851
+          }
+        },
+        {
+          "dir": "N16/506e0fbd415050f0",
+          "D": "0x1.19d93b610641fp+0",
+          "key": [
+            16,
+            "0x1.4e0fc0456c1d9p-3",
+            "0x1.963cf768c7cc1p+1",
+            "-0x1.de79a0f7c843bp-1"
+          ],
+          "seeds": {
+            "packmol": 535339340,
+            "velocity": 53654692
+          }
+        },
+        {
+          "dir": "N16/50710fa870811c52",
+          "D": "0x1.3766ea2294b47p+0",
+          "key": [
+            16,
+            "0x1.4da9d5789608cp-3",
+            "0x1.96186af1908d2p+1",
+            "-0x1.d5f21655842bcp-1"
+          ],
+          "seeds": {
+            "packmol": 1328525616,
+            "velocity": 1833204760
+          }
+        },
+        {
+          "dir": "N16/57aa84a37fe5bad5",
+          "D": "0x1.022f35adeeb00p+0",
+          "key": [
+            16,
+            "0x1.4fbb2da66f860p-3",
+            "0x1.978648c6e1e93p+1",
+            "-0x1.cb5e3d5ef1a0dp-1"
+          ],
+          "seeds": {
+            "packmol": 1695537382,
+            "velocity": 1849096945
+          }
+        },
+        {
+          "dir": "N16/61f946da980d452a",
+          "D": "0x1.b7a4078d5bd67p-1",
+          "key": [
+            16,
+            "0x1.5080842ad1c2bp-3",
+            "0x1.95cd5512edf59p+1",
+            "-0x1.d684a20b0268ep-1"
+          ],
+          "seeds": {
+            "packmol": 1547658786,
+            "velocity": 1830660212
+          }
+        },
+        {
+          "dir": "N16/6657f9f11c832a81",
+          "D": "0x1.3f826cbffd079p+0",
+          "key": [
+            16,
+            "0x1.4cd676146ac71p-3",
+            "0x1.989b0bc469648p+1",
+            "-0x1.dc616113ebf83p-1"
+          ],
+          "seeds": {
+            "packmol": 751896776,
+            "velocity": 1955078393
+          }
+        },
+        {
+          "dir": "N16/6abdf158ad358f9b",
+          "D": "0x1.53855b174c234p+0",
+          "key": [
+            16,
+            "0x1.4e8c614e46331p-3",
+            "0x1.9869e27f9f208p+1",
+            "-0x1.c68924e624ab4p-1"
+          ],
+          "seeds": {
+            "packmol": 541902779,
+            "velocity": 1541328883
+          }
+        },
+        {
+          "dir": "N16/6cb71789b8406c3a",
+          "D": "0x1.2f9430bd63a9bp+0",
+          "key": [
+            16,
+            "0x1.4f67229a2210cp-3",
+            "0x1.95d9765790de1p+1",
+            "-0x1.c3517eabc9cc7p-1"
+          ],
+          "seeds": {
+            "packmol": 1172721149,
+            "velocity": 598069874
+          }
+        },
+        {
+          "dir": "N16/6e27ac8fc9268ea1",
+          "D": "0x1.98a5376c94dd3p-1",
+          "key": [
+            16,
+            "0x1.4e231ff884039p-3",
+            "0x1.981323663cdb2p+1",
+            "-0x1.b891db95ae632p-1"
+          ],
+          "seeds": {
+            "packmol": 1757324226,
+            "velocity": 397498431
+          }
+        },
+        {
+          "dir": "N16/7482a2e122e1aaa6",
+          "D": "0x1.0fa5d5683759ep+0",
+          "key": [
+            16,
+            "0x1.4d3b47774d585p-3",
+            "0x1.9869e752454e6p+1",
+            "-0x1.ce44939d39f9ap-1"
+          ],
+          "seeds": {
+            "packmol": 1252499764,
+            "velocity": 670830389
+          }
+        },
+        {
+          "dir": "N16/785c5bed68175cc4",
+          "D": "0x1.1685aef096fc0p+0",
+          "key": [
+            16,
+            "0x1.4de7363ebdcc6p-3",
+            "0x1.96fc7d7665073p+1",
+            "-0x1.d11a3a2cd76cbp-1"
+          ],
+          "seeds": {
+            "packmol": 464411682,
+            "velocity": 1762612730
+          }
+        },
+        {
+          "dir": "N16/7885b9ea21502344",
+          "D": "0x1.542a8fe6a51bep-1",
+          "key": [
+            16,
+            "0x1.4dce4cac02d0cp-3",
+            "0x1.989dfb2ec3ed6p+1",
+            "-0x1.da2f27b82c211p-1"
+          ],
+          "seeds": {
+            "packmol": 955469728,
+            "velocity": 1972742398
+          }
+        },
+        {
+          "dir": "N16/7d060c0b20d9bc77",
+          "D": "0x1.9c17fe2bc200ep-1",
+          "key": [
+            16,
+            "0x1.4f65a33073ca4p-3",
+            "0x1.988e8ab462e8cp+1",
+            "-0x1.c358ef9a54b92p-1"
+          ],
+          "seeds": {
+            "packmol": 699275695,
+            "velocity": 385673314
+          }
+        },
+        {
+          "dir": "N16/8295d70e6510574c",
+          "D": "0x1.1fb332910b0f6p+0",
+          "key": [
+            16,
+            "0x1.4fe84bc04c980p-3",
+            "0x1.9770b3a7969ffp+1",
+            "-0x1.c719ac54e0e25p-1"
+          ],
+          "seeds": {
+            "packmol": 189836198,
+            "velocity": 883991850
+          }
+        },
+        {
+          "dir": "N16/89cfa452886d4066",
+          "D": "0x1.d58e3e0dfa753p-1",
+          "key": [
+            16,
+            "0x1.4ef25d9467e03p-3",
+            "0x1.958c97b329298p+1",
+            "-0x1.c3f1d0ccf1fdcp-1"
+          ],
+          "seeds": {
+            "packmol": 1928191128,
+            "velocity": 883983336
+          }
+        },
+        {
+          "dir": "N16/8a74ac06749c2ae8",
+          "D": "0x1.29992932c59e2p+0",
+          "key": [
+            16,
+            "0x1.4ed52d2bf88bbp-3",
+            "0x1.96c6b3719aca5p+1",
+            "-0x1.cd586fd05568dp-1"
+          ],
+          "seeds": {
+            "packmol": 483945843,
+            "velocity": 1768059785
+          }
+        },
+        {
+          "dir": "N16/8e52609a80dcf117",
+          "D": "0x1.b189cb91c32ecp-1",
+          "key": [
+            16,
+            "0x1.4f0bde796e6e7p-3",
+            "0x1.94bfac99de084p+1",
+            "-0x1.c50828aa9bb90p-1"
+          ],
+          "seeds": {
+            "packmol": 876727692,
+            "velocity": 48490489
+          }
+        },
+        {
+          "dir": "N16/8f5898141a57d0a0",
+          "D": "0x1.d91d2d136be5cp-1",
+          "key": [
+            16,
+            "0x1.502c3499b3a87p-3",
+            "0x1.949da407654e2p+1",
+            "-0x1.c4fa40b0641c0p-1"
+          ],
+          "seeds": {
+            "packmol": 1417539936,
+            "velocity": 953773752
+          }
+        },
+        {
+          "dir": "N16/905fc1422b9fd27f",
+          "D": "0x1.ba344f15a1256p-1",
+          "key": [
+            16,
+            "0x1.5175885eda66ap-3",
+            "0x1.96f22e72f30dbp+1",
+            "-0x1.c6aca2562f417p-1"
+          ],
+          "seeds": {
+            "packmol": 556181649,
+            "velocity": 1309213970
+          }
+        },
+        {
+          "dir": "N16/93715b0dac38c20b",
+          "D": "0x1.12ecec25f1a57p+0",
+          "key": [
+            16,
+            "0x1.4d3f159508bcdp-3",
+            "0x1.977924be3c627p+1",
+            "-0x1.d1433693d359ap-1"
+          ],
+          "seeds": {
+            "packmol": 95654293,
+            "velocity": 524078027
+          }
+        },
+        {
+          "dir": "N16/9815d5c17ad9e37f",
+          "D": "0x1.fb66d78d8b45ep-1",
+          "key": [
+            16,
+            "0x1.4f9e3f473950fp-3",
+            "0x1.97615001a82a2p+1",
+            "-0x1.c4d8d808e0a3bp-1"
+          ],
+          "seeds": {
+            "packmol": 1975628115,
+            "velocity": 1912648627
+          }
+        },
+        {
+          "dir": "N16/9f8d8d432d9a4f68",
+          "D": "0x1.1b3caa43344a1p+0",
+          "key": [
+            16,
+            "0x1.4f0930072d2cfp-3",
+            "0x1.997436632b987p+1",
+            "-0x1.d99f741d8c10cp-1"
+          ],
+          "seeds": {
+            "packmol": 499979027,
+            "velocity": 1621722928
+          }
+        },
+        {
+          "dir": "N16/a3de453684ac245c",
+          "D": "0x1.b460d0dd702b6p-1",
+          "key": [
+            16,
+            "0x1.4f2055a372859p-3",
+            "0x1.990f6aa8b5adfp+1",
+            "-0x1.cf0a0277bd83dp-1"
+          ],
+          "seeds": {
+            "packmol": 1678772084,
+            "velocity": 1544086307
+          }
+        },
+        {
+          "dir": "N16/a8b23bdbcc06775b",
+          "D": "0x1.a3ca2d41340e2p-1",
+          "key": [
+            16,
+            "0x1.4ed3133b7d225p-3",
+            "0x1.94fb6d331e742p+1",
+            "-0x1.bd8f769fff535p-1"
+          ],
+          "seeds": {
+            "packmol": 511965867,
+            "velocity": 2136723608
+          }
+        },
+        {
+          "dir": "N16/aad7383bb7da1b6e",
+          "D": "0x1.1868f79a5e1c3p+0",
+          "key": [
+            16,
+            "0x1.4d66b2c13ec34p-3",
+            "0x1.9460f9a20bb0ep+1",
+            "-0x1.d37581f376dbcp-1"
+          ],
+          "seeds": {
+            "packmol": 824577920,
+            "velocity": 222679209
+          }
+        },
+        {
+          "dir": "N16/ac0b356701e2c2e3",
+          "D": "0x1.030b30e461ce1p+0",
+          "key": [
+            16,
+            "0x1.50417c3abce37p-3",
+            "0x1.9565966ebc0e1p+1",
+            "-0x1.c6b5452a3ead1p-1"
+          ],
+          "seeds": {
+            "packmol": 1720156881,
+            "velocity": 1575331725
+          }
+        },
+        {
+          "dir": "N16/acfdb785aa1338e3",
+          "D": "0x1.d4506d54d904ep-1",
+          "key": [
+            16,
+            "0x1.4c942e799a17ep-3",
+            "0x1.9633a33817572p+1",
+            "-0x1.d2e6a49559efep-1"
+          ],
+          "seeds": {
+            "packmol": 1975804046,
+            "velocity": 388680643
+          }
+        },
+        {
+          "dir": "N16/ae59a0a27283ff55",
+          "D": "0x1.0c98c3ffd6062p+0",
+          "key": [
+            16,
+            "0x1.4e471ae9696edp-3",
+            "0x1.9822d8c8f6a63p+1",
+            "-0x1.cce7a604ef321p-1"
+          ],
+          "seeds": {
+            "packmol": 816467720,
+            "velocity": 2123105030
+          }
+        },
+        {
+          "dir": "N16/afa036439ba57941",
+          "D": "0x1.aad445812fff1p-1",
+          "key": [
+            16,
+            "0x1.4f289011410f5p-3",
+            "0x1.956dc32c99343p+1",
+            "-0x1.dba229ef7d1d6p-1"
+          ],
+          "seeds": {
+            "packmol": 943562144,
+            "velocity": 710709590
+          }
+        },
+        {
+          "dir": "N16/b26144c8f984f70f",
+          "D": "0x1.2b1a3c9408d67p+0",
+          "key": [
+            16,
+            "0x1.4eefa1ddc5ac2p-3",
+            "0x1.996f591f4bfc0p+1",
+            "-0x1.e6e9de341a8c2p-1"
+          ],
+          "seeds": {
+            "packmol": 1992733962,
+            "velocity": 277978853
+          }
+        },
+        {
+          "dir": "N16/ba85b57fa3e04dba",
+          "D": "0x1.058284af93dcfp+0",
+          "key": [
+            16,
+            "0x1.50c04d1ff2fafp-3",
+            "0x1.97152d14ea7f4p+1",
+            "-0x1.c28fef8d4b064p-1"
+          ],
+          "seeds": {
+            "packmol": 1867415604,
+            "velocity": 809364801
+          }
+        },
+        {
+          "dir": "N16/bd749fdf017be4d0",
+          "D": "0x1.dc81639a8e84bp-1",
+          "key": [
+            16,
+            "0x1.4c94cf17b1f1bp-3",
+            "0x1.988442b4526efp+1",
+            "-0x1.ebaba782e94e1p-1"
+          ],
+          "seeds": {
+            "packmol": 1831832097,
+            "velocity": 152793833
+          }
+        },
+        {
+          "dir": "N16/c59f73b505f9779f",
+          "D": "0x1.f03b739b7a30fp-1",
+          "key": [
+            16,
+            "0x1.50258dd5379cfp-3",
+            "0x1.96063cf5cef25p+1",
+            "-0x1.ca2e7cb80bd39p-1"
+          ],
+          "seeds": {
+            "packmol": 1244011664,
+            "velocity": 1652297933
+          }
+        },
+        {
+          "dir": "N16/cc2a831f600d6ef5",
+          "D": "0x1.59a2059c78c11p-1",
+          "key": [
+            16,
+            "0x1.4ff52d4648a1bp-3",
+            "0x1.97987e9336132p+1",
+            "-0x1.cd13a2ab42d68p-1"
+          ],
+          "seeds": {
+            "packmol": 2118577966,
+            "velocity": 1979938512
+          }
+        },
+        {
+          "dir": "N16/cecfaee14575facd",
+          "D": "0x1.0139d8d488063p+0",
+          "key": [
+            16,
+            "0x1.4dd342d2d8ebfp-3",
+            "0x1.9548949ebe69ap+1",
+            "-0x1.b8ac715a7e32ep-1"
+          ],
+          "seeds": {
+            "packmol": 1414256266,
+            "velocity": 2101307243
+          }
+        },
+        {
+          "dir": "N16/e08cc0ac01e64376",
+          "D": "0x1.f2588be8461e6p-1",
+          "key": [
+            16,
+            "0x1.51462a0ed43b9p-3",
+            "0x1.95d443394659cp+1",
+            "-0x1.d453abecf1524p-1"
+          ],
+          "seeds": {
+            "packmol": 335631352,
+            "velocity": 1913459673
+          }
+        },
+        {
+          "dir": "N16/e9ccd4c9f492deba",
+          "D": "0x1.3d232b1920f70p+0",
+          "key": [
+            16,
+            "0x1.4d461c40c83c1p-3",
+            "0x1.985bb9f366601p+1",
+            "-0x1.b853d94835040p-1"
+          ],
+          "seeds": {
+            "packmol": 892709463,
+            "velocity": 1829566369
+          }
+        },
+        {
+          "dir": "N16/eba19c2c6248003f",
+          "D": "0x1.d61f8bee55991p-1",
+          "key": [
+            16,
+            "0x1.4ea8299f919fcp-3",
+            "0x1.96b60f13f894ap+1",
+            "-0x1.ccdafa2fe158ap-1"
+          ],
+          "seeds": {
+            "packmol": 520162052,
+            "velocity": 981827831
+          }
+        },
+        {
+          "dir": "N16/ec552cba5bbd508f",
+          "D": "0x1.10e285b6e6877p+0",
+          "key": [
+            16,
+            "0x1.4da1a75907010p-3",
+            "0x1.96d1152c32031p+1",
+            "-0x1.c429e3f7487e7p-1"
+          ],
+          "seeds": {
+            "packmol": 660688071,
+            "velocity": 961263100
+          }
+        },
+        {
+          "dir": "N16/eeead89b99a5dba7",
+          "D": "0x1.d7d939bc28107p-1",
+          "key": [
+            16,
+            "0x1.4e35a842e7559p-3",
+            "0x1.98e421f59dc2cp+1",
+            "-0x1.c7a48ec6caeb0p-1"
+          ],
+          "seeds": {
+            "packmol": 602797028,
+            "velocity": 199121586
+          }
+        },
+        {
+          "dir": "N16/ef8e42c2ebb4c884",
+          "D": "0x1.0bad1727bd931p+0",
+          "key": [
+            16,
+            "0x1.4e00ea27ea9edp-3",
+            "0x1.969aae2fdb648p+1",
+            "-0x1.c2be82be2f481p-1"
+          ],
+          "seeds": {
+            "packmol": 93970780,
+            "velocity": 1344879802
+          }
+        },
+        {
+          "dir": "N16/f38b27e550dbbab9",
+          "D": "0x1.32dfc68b45aefp+0",
+          "key": [
+            16,
+            "0x1.4d415b71e7c85p-3",
+            "0x1.96f7086cdf778p+1",
+            "-0x1.d4030b1cdf765p-1"
+          ],
+          "seeds": {
+            "packmol": 1004851462,
+            "velocity": 74475616
+          }
+        },
+        {
+          "dir": "N32/048b628ac20fdade",
+          "D": "0x1.167317533a7dfp+0",
+          "key": [
+            32,
+            "0x1.4e00ea27ea9edp-3",
+            "0x1.969aae2fdb648p+1",
+            "-0x1.c2be82be2f481p-1"
+          ],
+          "seeds": {
+            "packmol": 1789303448,
+            "velocity": 2120834977
+          }
+        },
+        {
+          "dir": "N32/1779ef90384b78c2",
+          "D": "0x1.4e8503bbd5725p+0",
+          "key": [
+            32,
+            "0x1.4f9e3f473950fp-3",
+            "0x1.97615001a82a2p+1",
+            "-0x1.c4d8d808e0a3bp-1"
+          ],
+          "seeds": {
+            "packmol": 1321783708,
+            "velocity": 924206396
+          }
+        },
+        {
+          "dir": "N32/21193405087cc970",
+          "D": "0x1.55288a626c66ap+0",
+          "key": [
+            32,
+            "0x1.50258dd5379cfp-3",
+            "0x1.96063cf5cef25p+1",
+            "-0x1.ca2e7cb80bd39p-1"
+          ],
+          "seeds": {
+            "packmol": 1723085086,
+            "velocity": 1005726233
+          }
+        },
+        {
+          "dir": "N32/3537cf459c194a87",
+          "D": "0x1.6ebfd6ec49714p+0",
+          "key": [
+            32,
+            "0x1.4f0930072d2cfp-3",
+            "0x1.997436632b987p+1",
+            "-0x1.d99f741d8c10cp-1"
+          ],
+          "seeds": {
+            "packmol": 2098635023,
+            "velocity": 905279268
+          }
+        },
+        {
+          "dir": "N32/3b8cc55b18d08ffe",
+          "D": "0x1.9573ddcd3c91fp-1",
+          "key": [
+            32,
+            "0x1.4e8c614e46331p-3",
+            "0x1.9869e27f9f208p+1",
+            "-0x1.c68924e624ab4p-1"
+          ],
+          "seeds": {
+            "packmol": 1941597143,
+            "velocity": 949422839
+          }
+        },
+        {
+          "dir": "N32/42e3cc93ebca0e2c",
+          "D": "0x1.5f71073e6512fp+0",
+          "key": [
+            32,
+            "0x1.4ed52d2bf88bbp-3",
+            "0x1.96c6b3719aca5p+1",
+            "-0x1.cd586fd05568dp-1"
+          ],
+          "seeds": {
+            "packmol": 742902927,
+            "velocity": 567860687
+          }
+        },
+        {
+          "dir": "N32/554589fc0df3367a",
+          "D": "0x1.25327c1f24ab0p+0",
+          "key": [
+            32,
+            "0x1.4de7363ebdcc6p-3",
+            "0x1.96fc7d7665073p+1",
+            "-0x1.d11a3a2cd76cbp-1"
+          ],
+          "seeds": {
+            "packmol": 975730243,
+            "velocity": 2098584455
+          }
+        },
+        {
+          "dir": "N32/5f785cefab7c3bb3",
+          "D": "0x1.ca18eb033c7fep-1",
+          "key": [
+            32,
+            "0x1.4d461c40c83c1p-3",
+            "0x1.985bb9f366601p+1",
+            "-0x1.b853d94835040p-1"
+          ],
+          "seeds": {
+            "packmol": 1950143208,
+            "velocity": 417352048
+          }
+        },
+        {
+          "dir": "N32/8764be234b914115",
+          "D": "0x1.80d95dedbbedfp+0",
+          "key": [
+            32,
+            "0x1.4da9d5789608cp-3",
+            "0x1.96186af1908d2p+1",
+            "-0x1.d5f21655842bcp-1"
+          ],
+          "seeds": {
+            "packmol": 279260694,
+            "velocity": 46743448
+          }
+        },
+        {
+          "dir": "N32/8c8ef3fac7b841f9",
+          "D": "0x1.07b8db5d05f6ap+0",
+          "key": [
+            32,
+            "0x1.4fe84bc04c980p-3",
+            "0x1.9770b3a7969ffp+1",
+            "-0x1.c719ac54e0e25p-1"
+          ],
+          "seeds": {
+            "packmol": 492732330,
+            "velocity": 2062124631
+          }
+        },
+        {
+          "dir": "N32/8f2bda548753e4ad",
+          "D": "0x1.3ce2e207d8fc9p+0",
+          "key": [
+            32,
+            "0x1.502c3499b3a87p-3",
+            "0x1.949da407654e2p+1",
+            "-0x1.c4fa40b0641c0p-1"
+          ],
+          "seeds": {
+            "packmol": 1744569814,
+            "velocity": 345911931
+          }
+        },
+        {
+          "dir": "N32/8fa6d98754fdb519",
+          "D": "0x1.239d28d5eaee7p+0",
+          "key": [
+            32,
+            "0x1.4d3f159508bcdp-3",
+            "0x1.977924be3c627p+1",
+            "-0x1.d1433693d359ap-1"
+          ],
+          "seeds": {
+            "packmol": 674518901,
+            "velocity": 971776057
+          }
+        },
+        {
+          "dir": "N32/92b2e9f53e1ea83d",
+          "D": "0x1.724a9c87ac499p+0",
+          "key": [
+            32,
+            "0x1.4e471ae9696edp-3",
+            "0x1.9822d8c8f6a63p+1",
+            "-0x1.cce7a604ef321p-1"
+          ],
+          "seeds": {
+            "packmol": 91329305,
+            "velocity": 718787123
+          }
+        },
+        {
+          "dir": "N32/93ec7f91d6d8950f",
+          "D": "0x1.ef6316fc6944ep-1",
+          "key": [
+            32,
+            "0x1.4dc18d7fb6eb8p-3",
+            "0x1.96aac87bb7e00p+1",
+            "-0x1.c4bf916986098p-1"
+          ],
+          "seeds": {
+            "packmol": 1437777195,
+            "velocity": 1267574309
+          }
+        },
+        {
+          "dir": "N32/a8b0660400bf7437",
+          "D": "0x1.6685a34a56634p+0",
+          "key": [
+            32,
+            "0x1.4ef25d9467e03p-3",
+            "0x1.958c97b329298p+1",
+            "-0x1.c3f1d0ccf1fdcp-1"
+          ],
+          "seeds": {
+            "packmol": 1747021183,
+            "velocity": 797041091
+          }
+        },
+        {
+          "dir": "N32/f7f3d295cb8781fe",
+          "D": "0x1.16ec96c8557edp+0",
+          "key": [
+            32,
+            "0x1.4ea8299f919fcp-3",
+            "0x1.96b60f13f894ap+1",
+            "-0x1.ccdafa2fe158ap-1"
+          ],
+          "seeds": {
+            "packmol": 1435211305,
+            "velocity": 1743484320
+          }
+        },
+        {
+          "dir": "N64/023d5990b2f24004",
+          "D": "0x1.773ca4ba42fa5p+0",
+          "key": [
+            64,
+            "0x1.4e471ae9696edp-3",
+            "0x1.9822d8c8f6a63p+1",
+            "-0x1.cce7a604ef321p-1"
+          ],
+          "seeds": {
+            "packmol": 344011893,
+            "velocity": 843457810
+          }
+        },
+        {
+          "dir": "N64/046f6e1c0ce7f9df",
+          "D": "0x1.8c155b444738fp+0",
+          "key": [
+            64,
+            "0x1.4da9d5789608cp-3",
+            "0x1.96186af1908d2p+1",
+            "-0x1.d5f21655842bcp-1"
+          ],
+          "seeds": {
+            "packmol": 134069430,
+            "velocity": 296917760
+          }
+        },
+        {
+          "dir": "N64/1ae10e865ef8bce7",
+          "D": "0x1.c83dee0c383a0p+0",
+          "key": [
+            64,
+            "0x1.4f0930072d2cfp-3",
+            "0x1.997436632b987p+1",
+            "-0x1.d99f741d8c10cp-1"
+          ],
+          "seeds": {
+            "packmol": 2005525470,
+            "velocity": 933068929
+          }
+        },
+        {
+          "dir": "N64/55cfe76427735804",
+          "D": "0x1.8f7c3033345bdp+0",
+          "key": [
+            64,
+            "0x1.4f9e3f473950fp-3",
+            "0x1.97615001a82a2p+1",
+            "-0x1.c4d8d808e0a3bp-1"
+          ],
+          "seeds": {
+            "packmol": 93422917,
+            "velocity": 990278139
+          }
+        },
+        {
+          "dir": "N64/6a2a42961b175a97",
+          "D": "0x1.5afbcd0cc9de8p+0",
+          "key": [
+            64,
+            "0x1.50258dd5379cfp-3",
+            "0x1.96063cf5cef25p+1",
+            "-0x1.ca2e7cb80bd39p-1"
+          ],
+          "seeds": {
+            "packmol": 1497329474,
+            "velocity": 71899102
+          }
+        },
+        {
+          "dir": "N64/aa191725078e68d3",
+          "D": "0x1.582daaa1e6166p+0",
+          "key": [
+            64,
+            "0x1.4ed52d2bf88bbp-3",
+            "0x1.96c6b3719aca5p+1",
+            "-0x1.cd586fd05568dp-1"
+          ],
+          "seeds": {
+            "packmol": 1882784707,
+            "velocity": 1086171367
+          }
+        },
+        {
+          "dir": "N64/bc4f44778be8d84e",
+          "D": "0x1.6ff298731e6d1p+0",
+          "key": [
+            64,
+            "0x1.4ef25d9467e03p-3",
+            "0x1.958c97b329298p+1",
+            "-0x1.c3f1d0ccf1fdcp-1"
+          ],
+          "seeds": {
+            "packmol": 1302250491,
+            "velocity": 1431086591
+          }
+        },
+        {
+          "dir": "N64/c0a1d4a6555782a1",
+          "D": "0x1.62451ad5fe700p+0",
+          "key": [
+            64,
+            "0x1.4ea8299f919fcp-3",
+            "0x1.96b60f13f894ap+1",
+            "-0x1.ccdafa2fe158ap-1"
+          ],
+          "seeds": {
+            "packmol": 1111769226,
+            "velocity": 149262344
+          }
+        }
+      ]
+    },
+    {
+      "datasets": {
+        "contributions": "03e66d5f8127e10415276242847bfd98febafebfd14449f550bbc12eecab1eb3",
+        "estimator": "d93d77e26b5040dd3010928211102cf5580f3e4f318cb880c4a3b550f6fdb3a7",
+        "proposals_level1": "40c6fc7d1d2d3027e36271a03e2e68ecc26527be9ad10ccc992a96d8735b5d8c",
+        "proposals_level2": "141b06445fa664ae45dac6e72808d64ca9cb2c5761308e44b463ba5b000ec975",
+        "samples_level1": "40c6fc7d1d2d3027e36271a03e2e68ecc26527be9ad10ccc992a96d8735b5d8c",
+        "samples_level2": "4d93edc48c508695ee0494c48592ac78a717a997bf1a53cda7f310dc1834b830",
+        "samples_level3": "591cc72c0c5ffa9060feb4ceeb192c5499dce9c12025fc65d608b6f10ea3176b"
+      },
+      "estimator": [
+        "0x1.4f19f6a802d92p-3",
+        "0x1.92d85ef709e58p+1",
+        "-0x1.cbc60c8b8d7d5p-1"
+      ],
+      "entries": [
+        {
+          "dir": "N16/03ed9aff6e397460",
+          "D": "0x1.56a3640d1464ap+0",
+          "key": [
+            16,
+            "0x1.4fd119c0101a6p-3",
+            "0x1.93fab0d9f194ap+1",
+            "-0x1.c6b09059c32dbp-1"
+          ],
+          "seeds": {
+            "packmol": 404156987,
+            "velocity": 476760495
+          }
+        },
+        {
+          "dir": "N16/10156fa7807a777a",
+          "D": "0x1.3645be6d1c569p+0",
+          "key": [
+            16,
+            "0x1.4c9c84f8419ffp-3",
+            "0x1.920a64817e191p+1",
+            "-0x1.de5572ca84116p-1"
+          ],
+          "seeds": {
+            "packmol": 825317020,
+            "velocity": 1645682137
+          }
+        },
+        {
+          "dir": "N16/1072f8702e83b41d",
+          "D": "0x1.1a0d9cdc78e15p+0",
+          "key": [
+            16,
+            "0x1.4e6783fc46272p-3",
+            "0x1.93c6d3ee06e32p+1",
+            "-0x1.dc82a1f782ebep-1"
+          ],
+          "seeds": {
+            "packmol": 88955761,
+            "velocity": 843972252
+          }
+        },
+        {
+          "dir": "N16/116dc3c53a49b5ef",
+          "D": "0x1.a75e1b9848e70p-1",
+          "key": [
+            16,
+            "0x1.4ff923095a4b9p-3",
+            "0x1.90f0529f65791p+1",
+            "-0x1.d31131534ee03p-1"
+          ],
+          "seeds": {
+            "packmol": 10100891,
+            "velocity": 1453271305
+          }
+        },
+        {
+          "dir": "N16/130b19b1c4c35bb9",
+          "D": "0x1.87ee7d99c7d5ap-1",
+          "key": [
+            16,
+            "0x1.4e89cd2b804e3p-3",
+            "0x1.94e27045cadf4p+1",
+            "-0x1.c8e59c982b90ep-1"
+          ],
+          "seeds": {
+            "packmol": 1678550960,
+            "velocity": 40120693
+          }
+        },
+        {
+          "dir": "N16/169bf3faf8a03cec",
+          "D": "0x1.e7e3829ba0365p-1",
+          "key": [
+            16,
+            "0x1.4f9279e4891dcp-3",
+            "0x1.92800f6fdf54ap+1",
+            "-0x1.cf7e88b37d52cp-1"
+          ],
+          "seeds": {
+            "packmol": 617838778,
+            "velocity": 2061831814
+          }
+        },
+        {
+          "dir": "N16/1ccd71266b0d50be",
+          "D": "0x1.15268b9c83938p+0",
+          "key": [
+            16,
+            "0x1.515f2accb7150p-3",
+            "0x1.91fb9cc8f40b2p+1",
+            "-0x1.c04dc2ba6214ep-1"
+          ],
+          "seeds": {
+            "packmol": 349880682,
+            "velocity": 1877237969
+          }
+        },
+        {
+          "dir": "N16/1f8d7d880cac3761",
+          "D": "0x1.0ce7f2ed743c6p+0",
+          "key": [
+            16,
+            "0x1.4f162ba611cc8p-3",
+            "0x1.9347247defeddp+1",
+            "-0x1.ce7efe664e2acp-1"
+          ],
+          "seeds": {
+            "packmol": 21532664,
+            "velocity": 1613011985
+          }
+        },
+        {
+          "dir": "N16/2ef4c6f08810dc71",
+          "D": "0x1.b03369d98d045p-1",
+          "key": [
+            16,
+            "0x1.4e15309b023ffp-3",
+            "0x1.9247f185c0814p+1",
+            "-0x1.c9fe706e00683p-1"
+          ],
+          "seeds": {
+            "packmol": 622956310,
+            "velocity": 946227311
+          }
+        },
+        {
+          "dir": "N16/3b47527f83e24995",
+          "D": "0x1.e588c739d023ep-1",
+          "key": [
+            16,
+            "0x1.4da74598c9ce6p-3",
+            "0x1.94fc9318bc39ap+1",
+            "-0x1.d8d8c4bf7ef32p-1"
+          ],
+          "seeds": {
+            "packmol": 1787273561,
+            "velocity": 212162826
+          }
+        },
+        {
+          "dir": "N16/451b84f251e61708",
+          "D": "0x1.51638c82e6957p-1",
+          "key": [
+            16,
+            "0x1.4f0b022214429p-3",
+            "0x1.9323e8e3a78e2p+1",
+            "-0x1.cd72db4457f62p-1"
+          ],
+          "seeds": {
+            "packmol": 1567336959,
+            "velocity": 1946144551
+          }
+        },
+        {
+          "dir": "N16/5b3218c1023e4aaa",
+          "D": "0x1.af51192de8f52p-1",
+          "key": [
+            16,
+            "0x1.4df0ba8891c42p-3",
+            "0x1.90fe1f9f896b9p+1",
+            "-0x1.c0c505a005d2dp-1"
+          ],
+          "seeds": {
+            "packmol": 2056220308,
+            "velocity": 238720525
+          }
+        },
+        {
+          "dir": "N16/5c5dd89352de05a6",
+          "D": "0x1.c0a6a04f7a994p-1",
+          "key": [
+            16,
+            "0x1.4ec98d8999217p-3",
+            "0x1.92a797e400dc1p+1",
+            "-0x1.c3134e1b258e1p-1"
+          ],
+          "seeds": {
+            "packmol": 114547569,
+            "velocity": 917145823
+          }
+        },
+        {
+          "dir": "N16/62557399026e6770",
+          "D": "0x1.1d9ab13a449f9p+0",
+          "key": [
+            16,
+            "0x1.4c84090b34909p-3",
+            "0x1.92b0d7f2f74b6p+1",
+            "-0x1.c966076cf14fap-1"
+          ],
+          "seeds": {
+            "packmol": 416510075,
+            "velocity": 1061869606
+          }
+        },
+        {
+          "dir": "N16/637276ee0f0a3aaf",
+          "D": "0x1.00c405830920ap+0",
+          "key": [
+            16,
+            "0x1.510f66f38c295p-3",
+            "0x1.919ebfa4d1e8dp+1",
+            "-0x1.bb57d010c28bep-1"
+          ],
+          "seeds": {
+            "packmol": 489934053,
+            "velocity": 1408183089
+          }
+        },
+        {
+          "dir": "N16/6479e8d598199efb",
+          "D": "0x1.23ef648f04242p+0",
+          "key": [
+            16,
+            "0x1.4ca1358378b8ap-3",
+            "0x1.91fdaf7bce3c2p+1",
+            "-0x1.d35442f1266f7p-1"
+          ],
+          "seeds": {
+            "packmol": 1446779525,
+            "velocity": 1352060485
+          }
+        },
+        {
+          "dir": "N16/660e9207a9c6f4f6",
+          "D": "0x1.5d374cd3dab4bp+0",
+          "key": [
+            16,
+            "0x1.4ee4e41da8c16p-3",
+            "0x1.9655d96c82ecep+1",
+            "-0x1.c6fd511b08569p-1"
+          ],
+          "seeds": {
+            "packmol": 1841942811,
+            "velocity": 1219173646
+          }
+        },
+        {
+          "dir": "N16/689c0a490e04a45f",
+          "D": "0x1.8c33bafe9838cp-1",
+          "key": [
+            16,
+            "0x1.4da9c080af4c9p-3",
+            "0x1.9247c7e39737dp+1",
+            "-0x1.c96c41d5ca536p-1"
+          ],
+          "seeds": {
+            "packmol": 622473427,
+            "velocity": 1663916307
+          }
+        },
+        {
+          "dir": "N16/74ab4e6196ec0e95",
+          "D": "0x1.28877f19fb15fp+0",
+          "key": [
+            16,
+            "0x1.51d4663c76f77p-3",
+            "0x1.94953c9f13af0p+1",
+            "-0x1.cec970a56ba49p-1"
+          ],
+          "seeds": {
+            "packmol": 1581803743,
+            "velocity": 1405538843
+          }
+        },
+        {
+          "dir": "N16/74b9ab231af2c0ab",
+          "D": "0x1.355de5e535759p+0",
+          "key": [
+            16,
+            "0x1.4f15d57ec6d3dp-3",
+            "0x1.8f2ba5b23802fp+1",
+            "-0x1.c25da7f9bf5acp-1"
+          ],
+          "seeds": {
+            "packmol": 1196663031,
+            "velocity": 1941543857
+          }
+        },
+        {
+          "dir": "N16/79344eb4d9705a36",
+          "D": "0x1.3cbff856b00e6p-1",
+          "key": [
+            16,
+            "0x1.4ef8f670b55ebp-3",
+            "0x1.924d0a8963334p+1",
+            "-0x1.cfa8b8944af5cp-1"
+          ],
+          "seeds": {
+            "packmol": 1116738310,
+            "velocity": 956068990
+          }
+        },
+        {
+          "dir": "N16/80520cea953c631b",
+          "D": "0x1.0f8e4c29a8fc4p+0",
+          "key": [
+            16,
+            "0x1.4f87355a2c35cp-3",
+            "0x1.940817a27f184p+1",
+            "-0x1.ddbc211b91130p-1"
+          ],
+          "seeds": {
+            "packmol": 939666333,
+            "velocity": 1364323001
+          }
+        },
+        {
+          "dir": "N16/8648acca49a4a828",
+          "D": "0x1.a90ff3c580d1ap-1",
+          "key": [
+            16,
+            "0x1.4ec816779639cp-3",
+            "0x1.9411882cdffb5p+1",
+            "-0x1.ca87714d22b76p-1"
+          ],
+          "seeds": {
+            "packmol": 1431479432,
+            "velocity": 12015505
+          }
+        },
+        {
+          "dir": "N16/86b3ed8fa9bc7a8c",
+          "D": "0x1.29d1b6ba4be50p+0",
+          "key": [
+            16,
+            "0x1.4ef5686222c61p-3",
+            "0x1.9462e686a1454p+1",
+            "-0x1.c9c08b1fb6e89p-1"
+          ],
+          "seeds": {
+            "packmol": 805344251,
+            "velocity": 548657775
+          }
+        },
+        {
+          "dir": "N16/86bc05b966e27579",
+          "D": "0x1.0bcaa8a9993dbp+0",
+          "key": [
+            16,
+            "0x1.50ce9f478a36dp-3",
+            "0x1.93a52f0c601eep+1",
+            "-0x1.e36cf97af5f6bp-1"
+          ],
+          "seeds": {
+            "packmol": 778870322,
+            "velocity": 1054950527
+          }
+        },
+        {
+          "dir": "N16/896623641f2ad2d7",
+          "D": "0x1.489d0afeb7372p-1",
+          "key": [
+            16,
+            "0x1.4dde57b72d300p-3",
+            "0x1.928b7df795727p+1",
+            "-0x1.da2e785549dc8p-1"
+          ],
+          "seeds": {
+            "packmol": 1346474425,
+            "velocity": 434711030
+          }
+        },
+        {
+          "dir": "N16/8bca16b759201206",
+          "D": "0x1.012e47a38638ep+0",
+          "key": [
+            16,
+            "0x1.4ce9f9cc5cf4ep-3",
+            "0x1.90ef8cc6592b6p+1",
+            "-0x1.db39c300777a9p-1"
+          ],
+          "seeds": {
+            "packmol": 1395414130,
+            "velocity": 1274584243
+          }
+        },
+        {
+          "dir": "N16/8bfabd5d469faa44",
+          "D": "0x1.0e3e1c685593fp+0",
+          "key": [
+            16,
+            "0x1.4ed991ccb839cp-3",
+            "0x1.923b9d2fe8679p+1",
+            "-0x1.d17ddad408fa4p-1"
+          ],
+          "seeds": {
+            "packmol": 1429299209,
+            "velocity": 146409623
+          }
+        },
+        {
+          "dir": "N16/8d4120f362780436",
+          "D": "0x1.258dde772397ep-1",
+          "key": [
+            16,
+            "0x1.52ddabbc0ad56p-3",
+            "0x1.936088f5b1c7bp+1",
+            "-0x1.d4651ae110f65p-1"
+          ],
+          "seeds": {
+            "packmol": 1592228943,
+            "velocity": 455630799
+          }
+        },
+        {
+          "dir": "N16/8f5725b7da9e652d",
+          "D": "0x1.1918237dd21dbp+0",
+          "key": [
+            16,
+            "0x1.4f83683dab3d0p-3",
+            "0x1.932a4f9eef44dp+1",
+            "-0x1.c695b71fca395p-1"
+          ],
+          "seeds": {
+            "packmol": 1621587773,
+            "velocity": 436543681
+          }
+        },
+        {
+          "dir": "N16/91d8fabfc407173c",
+          "D": "0x1.4007b85f53312p-1",
+          "key": [
+            16,
+            "0x1.4eb9626f51642p-3",
+            "0x1.91c0cbd070962p+1",
+            "-0x1.d3efa8116ecf4p-1"
+          ],
+          "seeds": {
+            "packmol": 1046273333,
+            "velocity": 1203103214
+          }
+        },
+        {
+          "dir": "N16/92028917f17ecadd",
+          "D": "0x1.265b979a43f1cp+0",
+          "key": [
+            16,
+            "0x1.4e3e82169a697p-3",
+            "0x1.92a1964f2c8b5p+1",
+            "-0x1.cb3a8e06ba5eap-1"
+          ],
+          "seeds": {
+            "packmol": 159336719,
+            "velocity": 1829466009
+          }
+        },
+        {
+          "dir": "N16/99fc0f74b50545a1",
+          "D": "0x1.16d6c083ff1f5p+0",
+          "key": [
+            16,
+            "0x1.4e7127a6e8c11p-3",
+            "0x1.8f15f02d5e42ep+1",
+            "-0x1.c1936a7b52f09p-1"
+          ],
+          "seeds": {
+            "packmol": 1187823584,
+            "velocity": 1037825888
+          }
+        },
+        {
+          "dir": "N16/9a24be741aeb3f56",
+          "D": "0x1.a4f8a4a274f1ap-1",
+          "key": [
+            16,
+            "0x1.523cc3dd5561ep-3",
+            "0x1.92bcae6da0b67p+1",
+            "-0x1.bdb7753aa3c43p-1"
+          ],
+          "seeds": {
+            "packmol": 1328116824,
+            "velocity": 722286698
+          }
+        },
+        {
+          "dir": "N16/9e824cde35ebe643",
+          "D": "0x1.2e9668d737727p+0",
+          "key": [
+            16,
+            "0x1.5027f3d12dca4p-3",
+            "0x1.91817940d6351p+1",
+            "-0x1.c9b33b6700243p-1"
+          ],
+          "seeds": {
+            "packmol": 1489592776,
+            "velocity": 1631564457
+          }
+        },
+        {
+          "dir": "N16/9eef7e8484f2fb8a",
+          "D": "0x1.475e3abb45713p+0",
+          "key": [
+            16,
+            "0x1.4ff531c844d98p-3",
+            "0x1.9122ae9d4eca9p+1",
+            "-0x1.cf5ceae2e8ad6p-1"
+          ],
+          "seeds": {
+            "packmol": 1765673353,
+            "velocity": 1431878917
+          }
+        },
+        {
+          "dir": "N16/a3314d98eb029ddf",
+          "D": "0x1.023ab472d5b0ap+0",
+          "key": [
+            16,
+            "0x1.4ee3cb2ad745cp-3",
+            "0x1.93f2f9fa92ff5p+1",
+            "-0x1.d2065aa4a8d01p-1"
+          ],
+          "seeds": {
+            "packmol": 1604845449,
+            "velocity": 422509544
+          }
+        },
+        {
+          "dir": "N16/a9504f5bf3ee15c1",
+          "D": "0x1.b510d49ae4b9ep-1",
+          "key": [
+            16,
+            "0x1.4fb4015517f68p-3",
+            "0x1.948d628fdb1dep+1",
+            "-0x1.cc41ad0f2dfdfp-1"
+          ],
+          "seeds": {
+            "packmol": 1793057808,
+            "velocity": 1921905355
+          }
+        },
+        {
+          "dir": "N16/b14fb124fce4bafb",
+          "D": "0x1.26539ab636d64p+0",
+          "key": [
+            16,
+            "0x1.4e6bb99880bf7p-3",
+            "0x1.93492437ce458p+1",
+            "-0x1.d8cff300a3138p-1"
+          ],
+          "seeds": {
+            "packmol": 998455377,
+            "velocity": 15427808
+          }
+        },
+        {
+          "dir": "N16/b45b515ac5ff2e34",
+          "D": "0x1.14034c270429bp+0",
+          "key": [
+            16,
+            "0x1.4f06c09a793e6p-3",
+            "0x1.94ea7e8ad5777p+1",
+            "-0x1.d1c511e2f98ffp-1"
+          ],
+          "seeds": {
+            "packmol": 806099292,
+            "velocity": 125905960
+          }
+        },
+        {
+          "dir": "N16/b4919bd33816174b",
+          "D": "0x1.8613028c9ef4fp-1",
+          "key": [
+            16,
+            "0x1.4feabbc663e15p-3",
+            "0x1.92c91979c401ep+1",
+            "-0x1.b978479bf3bc3p-1"
+          ],
+          "seeds": {
+            "packmol": 626797918,
+            "velocity": 136838653
+          }
+        },
+        {
+          "dir": "N16/b5b261775158851a",
+          "D": "0x1.e87451b7577cfp-1",
+          "key": [
+            16,
+            "0x1.4ea9f4b2a873bp-3",
+            "0x1.900c1ccd35057p+1",
+            "-0x1.c68cd9ca3bd5dp-1"
+          ],
+          "seeds": {
+            "packmol": 989823208,
+            "velocity": 203911028
+          }
+        },
+        {
+          "dir": "N16/bd90b370aa77667c",
+          "D": "0x1.8d9fe8225aebep-1",
+          "key": [
+            16,
+            "0x1.4f36a5536e213p-3",
+            "0x1.9427d9e5da297p+1",
+            "-0x1.c9b168c39a443p-1"
+          ],
+          "seeds": {
+            "packmol": 1169654590,
+            "velocity": 1266491092
+          }
+        },
+        {
+          "dir": "N16/bf38d10957fc504b",
+          "D": "0x1.ad9b59975f50ap-1",
+          "key": [
+            16,
+            "0x1.4ebdab8004501p-3",
+            "0x1.911851b985c10p+1",
+            "-0x1.c797f26812a17p-1"
+          ],
+          "seeds": {
+            "packmol": 1580144966,
+            "velocity": 1107974946
+          }
+        },
+        {
+          "dir": "N16/c192bba867343d6c",
+          "D": "0x1.cb09487d0c88cp-1",
+          "key": [
+            16,
+            "0x1.4fab0a377d63bp-3",
+            "0x1.92a01c3e1b8dep+1",
+            "-0x1.d52d2270c8fe6p-1"
+          ],
+          "seeds": {
+            "packmol": 1104163601,
+            "velocity": 216759342
+          }
+        },
+        {
+          "dir": "N16/c2c148f8abf08a26",
+          "D": "0x1.cd54930404027p-1",
+          "key": [
+            16,
+            "0x1.4e4d4a0aad649p-3",
+            "0x1.938e8e97c90e9p+1",
+            "-0x1.cbf04c988d972p-1"
+          ],
+          "seeds": {
+            "packmol": 727601692,
+            "velocity": 1309069354
+          }
+        },
+        {
+          "dir": "N16/c3dcb3ce2ce5305d",
+          "D": "0x1.f65f5fc558cebp-1",
+          "key": [
+            16,
+            "0x1.513646251750fp-3",
+            "0x1.92ae3b1620c07p+1",
+            "-0x1.c285887ea3c67p-1"
+          ],
+          "seeds": {
+            "packmol": 1151784126,
+            "velocity": 2039713474
+          }
+        },
+        {
+          "dir": "N16/c6815096598b7573",
+          "D": "0x1.13f732be3ef10p+0",
+          "key": [
+            16,
+            "0x1.4b76c89894192p-3",
+            "0x1.928684a9ed92ap+1",
+            "-0x1.c25e67a1a4c07p-1"
+          ],
+          "seeds": {
+            "packmol": 767486737,
+            "velocity": 627072654
+          }
+        },
+        {
+          "dir": "N16/c6dd376eb6c849c8",
+          "D": "0x1.03ebaf2e83879p+0",
+          "key": [
+            16,
+            "0x1.5089427924706p-3",
+            "0x1.94be204f5edc3p+1",
+            "-0x1.cba68b1e2a42cp-1"
+          ],
+          "seeds": {
+            "packmol": 1503244891,
+            "velocity": 1975904042
+          }
+        },
+        {
+          "dir": "N16/c74837c6f9fc005a",
+          "D": "0x1.c67daabbf77cdp-1",
+          "key": [
+            16,
+            "0x1.4aab08f951f9cp-3",
+            "0x1.92b33b823608ep+1",
+            "-0x1.e432b0cfdeec1p-1"
+          ],
+          "seeds": {
+            "packmol": 127622597,
+            "velocity": 990225481
+          }
+        },
+        {
+          "dir": "N16/caaa58d0b331487a",
+          "D": "0x1.ca0135793abdbp-1",
+          "key": [
+            16,
+            "0x1.4d9fa205c58afp-3",
+            "0x1.9668ce440097bp+1",
+            "-0x1.d61403b7b4ed0p-1"
+          ],
+          "seeds": {
+            "packmol": 1568285166,
+            "velocity": 750866691
+          }
+        },
+        {
+          "dir": "N16/cbec80247275c9b0",
+          "D": "0x1.cc563c088d524p-1",
+          "key": [
+            16,
+            "0x1.4fbb0ecc41d66p-3",
+            "0x1.91f740cc98671p+1",
+            "-0x1.c7bfc1fff60b2p-1"
+          ],
+          "seeds": {
+            "packmol": 2080962380,
+            "velocity": 1148598133
+          }
+        },
+        {
+          "dir": "N16/cefc727ac1072f3f",
+          "D": "0x1.b41c68d552c81p-1",
+          "key": [
+            16,
+            "0x1.4cdb659ee4b69p-3",
+            "0x1.9285686cde875p+1",
+            "-0x1.cf6f2a835e8a1p-1"
+          ],
+          "seeds": {
+            "packmol": 538906953,
+            "velocity": 1770376717
+          }
+        },
+        {
+          "dir": "N16/d87d293056595f8c",
+          "D": "0x1.b276ee7be8d64p-1",
+          "key": [
+            16,
+            "0x1.4dec837c692fcp-3",
+            "0x1.92f61a549c67dp+1",
+            "-0x1.d8988135d09efp-1"
+          ],
+          "seeds": {
+            "packmol": 962128818,
+            "velocity": 1441650260
+          }
+        },
+        {
+          "dir": "N16/d8e8e7c4495e1c5b",
+          "D": "0x1.dbfc131d0bf83p-1",
+          "key": [
+            16,
+            "0x1.4ed26a3c2a395p-3",
+            "0x1.924152c27923dp+1",
+            "-0x1.caf5dba7aa726p-1"
+          ],
+          "seeds": {
+            "packmol": 15892340,
+            "velocity": 827126031
+          }
+        },
+        {
+          "dir": "N16/dd2954ca3b9ad420",
+          "D": "0x1.e7c557dd8aaccp-1",
+          "key": [
+            16,
+            "0x1.50ae7a04da7a0p-3",
+            "0x1.95b05447e9433p+1",
+            "-0x1.cf9916c9bd4a4p-1"
+          ],
+          "seeds": {
+            "packmol": 1155378365,
+            "velocity": 1291428599
+          }
+        },
+        {
+          "dir": "N16/e09682be21c8fca0",
+          "D": "0x1.03aae484165fep+0",
+          "key": [
+            16,
+            "0x1.4e47efd2da044p-3",
+            "0x1.9409c19bb0c04p+1",
+            "-0x1.cd02ed963eaadp-1"
+          ],
+          "seeds": {
+            "packmol": 1815787595,
+            "velocity": 1208372057
+          }
+        },
+        {
+          "dir": "N16/e0f96f61fd75699f",
+          "D": "0x1.aca159e481a7dp-1",
+          "key": [
+            16,
+            "0x1.4f79b3a11ca51p-3",
+            "0x1.95c5a9d2503a6p+1",
+            "-0x1.d023709f5fb58p-1"
+          ],
+          "seeds": {
+            "packmol": 638763618,
+            "velocity": 1984209486
+          }
+        },
+        {
+          "dir": "N16/e32f0e922171aa42",
+          "D": "0x1.34584ca90aa97p+0",
+          "key": [
+            16,
+            "0x1.4be5a262afba9p-3",
+            "0x1.9298d9c557133p+1",
+            "-0x1.d790e585e6910p-1"
+          ],
+          "seeds": {
+            "packmol": 1027832118,
+            "velocity": 594272882
+          }
+        },
+        {
+          "dir": "N16/f71426f7586e769c",
+          "D": "0x1.171baad2bd7b6p+0",
+          "key": [
+            16,
+            "0x1.4fbe1dabb5a44p-3",
+            "0x1.91b89a5f8a926p+1",
+            "-0x1.d00c01b590997p-1"
+          ],
+          "seeds": {
+            "packmol": 1135163288,
+            "velocity": 130030682
+          }
+        },
+        {
+          "dir": "N16/fb76f25c13446042",
+          "D": "0x1.09d68f680cd2fp+0",
+          "key": [
+            16,
+            "0x1.516a4e08cab8cp-3",
+            "0x1.946a29b850e12p+1",
+            "-0x1.d50212fc0eea4p-1"
+          ],
+          "seeds": {
+            "packmol": 377302482,
+            "velocity": 1898921035
+          }
+        },
+        {
+          "dir": "N32/08045e9434d54577",
+          "D": "0x1.84538bb164f3bp+0",
+          "key": [
+            32,
+            "0x1.4c9c84f8419ffp-3",
+            "0x1.920a64817e191p+1",
+            "-0x1.de5572ca84116p-1"
+          ],
+          "seeds": {
+            "packmol": 1913013361,
+            "velocity": 521605930
+          }
+        },
+        {
+          "dir": "N32/1d115b122e82f18b",
+          "D": "0x1.0bbb92b81b2f7p+0",
+          "key": [
+            32,
+            "0x1.4ee4e41da8c16p-3",
+            "0x1.9655d96c82ecep+1",
+            "-0x1.c6fd511b08569p-1"
+          ],
+          "seeds": {
+            "packmol": 1860450669,
+            "velocity": 974778780
+          }
+        },
+        {
+          "dir": "N32/22ad752d77145607",
+          "D": "0x1.0a8f9439ad5aep+0",
+          "key": [
+            32,
+            "0x1.4f06c09a793e6p-3",
+            "0x1.94ea7e8ad5777p+1",
+            "-0x1.d1c511e2f98ffp-1"
+          ],
+          "seeds": {
+            "packmol": 404375399,
+            "velocity": 610288549
+          }
+        },
+        {
+          "dir": "N32/3f3766d2cc295916",
+          "D": "0x1.2c5389ece02ebp+0",
+          "key": [
+            32,
+            "0x1.4ea9f4b2a873bp-3",
+            "0x1.900c1ccd35057p+1",
+            "-0x1.c68cd9ca3bd5dp-1"
+          ],
+          "seeds": {
+            "packmol": 17192886,
+            "velocity": 230931199
+          }
+        },
+        {
+          "dir": "N32/620c2205840fc6fc",
+          "D": "0x1.30e9200c81ad1p+0",
+          "key": [
+            32,
+            "0x1.4e6783fc46272p-3",
+            "0x1.93c6d3ee06e32p+1",
+            "-0x1.dc82a1f782ebep-1"
+          ],
+          "seeds": {
+            "packmol": 2009255114,
+            "velocity": 1489822516
+          }
+        },
+        {
+          "dir": "N32/646ee55128625d8a",
+          "D": "0x1.457858337ba15p+0",
+          "key": [
+            32,
+            "0x1.4f83683dab3d0p-3",
+            "0x1.932a4f9eef44dp+1",
+            "-0x1.c695b71fca395p-1"
+          ],
+          "seeds": {
+            "packmol": 1160108902,
+            "velocity": 1858880271
+          }
+        },
+        {
+          "dir": "N32/64fee719365db4c2",
+          "D": "0x1.1a91348a3a433p+0",
+          "key": [
+            32,
+            "0x1.51d4663c76f77p-3",
+            "0x1.94953c9f13af0p+1",
+            "-0x1.cec970a56ba49p-1"
+          ],
+          "seeds": {
+            "packmol": 1109954497,
+            "velocity": 352121715
+          }
+        },
+        {
+          "dir": "N32/75d538b4c4fc9ae2",
+          "D": "0x1.078bef9da8f6ep+0",
+          "key": [
+            32,
+            "0x1.4ff531c844d98p-3",
+            "0x1.9122ae9d4eca9p+1",
+            "-0x1.cf5ceae2e8ad6p-1"
+          ],
+          "seeds": {
+            "packmol": 830936492,
+            "velocity": 1385191936
+          }
+        },
+        {
+          "dir": "N32/789d64f526705259",
+          "D": "0x1.5e5e877fd9f09p+0",
+          "key": [
+            32,
+            "0x1.4f162ba611cc8p-3",
+            "0x1.9347247defeddp+1",
+            "-0x1.ce7efe664e2acp-1"
+          ],
+          "seeds": {
+            "packmol": 25957768,
+            "velocity": 887221807
+          }
+        },
+        {
+          "dir": "N32/882f7ee5390839d7",
+          "D": "0x1.ff37cf8b87e11p-1",
+          "key": [
+            32,
+            "0x1.5089427924706p-3",
+            "0x1.94be204f5edc3p+1",
+            "-0x1.cba68b1e2a42cp-1"
+          ],
+          "seeds": {
+            "packmol": 766878521,
+            "velocity": 1291470410
+          }
+        },
+        {
+          "dir": "N32/a56c1fb2941a4c5c",
+          "D": "0x1.4e875bd1dfa3bp+0",
+          "key": [
+            32,
+            "0x1.4f0b022214429p-3",
+            "0x1.9323e8e3a78e2p+1",
+            "-0x1.cd72db4457f62p-1"
+          ],
+          "seeds": {
+            "packmol": 147370893,
+            "velocity": 1881246238
+          }
+        },
+        {
+          "dir": "N32/ad6b1bee73df4c76",
+          "D": "0x1.46d54e0981ed0p+0",
+          "key": [
+            32,
+            "0x1.515f2accb7150p-3",
+            "0x1.91fb9cc8f40b2p+1",
+            "-0x1.c04dc2ba6214ep-1"
+          ],
+          "seeds": {
+            "packmol": 1136297046,
+            "velocity": 1884370349
+          }
+        },
+        {
+          "dir": "N32/ad6c6ddb98b7fcdf",
+          "D": "0x1.49775b220d753p+0",
+          "key": [
+            32,
+            "0x1.4e6bb99880bf7p-3",
+            "0x1.93492437ce458p+1",
+            "-0x1.d8cff300a3138p-1"
+          ],
+          "seeds": {
+            "packmol": 1269042082,
+            "velocity": 1752260363
+          }
+        },
+        {
+          "dir": "N32/b1e7eadc3c20712e",
+          "D": "0x1.20839693b54a0p+0",
+          "key": [
+            32,
+            "0x1.4ef5686222c61p-3",
+            "0x1.9462e686a1454p+1",
+            "-0x1.c9c08b1fb6e89p-1"
+          ],
+          "seeds": {
+            "packmol": 1668718485,
+            "velocity": 245299087
+          }
+        },
+        {
+          "dir": "N32/bcb7d9bc0e76f919",
+          "D": "0x1.5c53c659113a7p+0",
+          "key": [
+            32,
+            "0x1.4be5a262afba9p-3",
+            "0x1.9298d9c557133p+1",
+            "-0x1.d790e585e6910p-1"
+          ],
+          "seeds": {
+            "packmol": 908374300,
+            "velocity": 713879214
+          }
+        },
+        {
+          "dir": "N32/c048fc1024fd60ea",
+          "D": "0x1.42edc17846fc2p+0",
+          "key": [
+            32,
+            "0x1.4feabbc663e15p-3",
+            "0x1.92c91979c401ep+1",
+            "-0x1.b978479bf3bc3p-1"
+          ],
+          "seeds": {
+            "packmol": 691648434,
+            "velocity": 2000934203
+          }
+        },
+        {
+          "dir": "N32/c2e63b342f834ec6",
+          "D": "0x1.7b3136eea2702p+0",
+          "key": [
+            32,
+            "0x1.4ee3cb2ad745cp-3",
+            "0x1.93f2f9fa92ff5p+1",
+            "-0x1.d2065aa4a8d01p-1"
+          ],
+          "seeds": {
+            "packmol": 1407718261,
+            "velocity": 833263491
+          }
+        },
+        {
+          "dir": "N32/ea99d275aa88da35",
+          "D": "0x1.47f7370055747p+0",
+          "key": [
+            32,
+            "0x1.4e3e82169a697p-3",
+            "0x1.92a1964f2c8b5p+1",
+            "-0x1.cb3a8e06ba5eap-1"
+          ],
+          "seeds": {
+            "packmol": 901616081,
+            "velocity": 1700997269
+          }
+        },
+        {
+          "dir": "N32/ef553ac5de260950",
+          "D": "0x1.44dfd122da128p+0",
+          "key": [
+            32,
+            "0x1.4cdb659ee4b69p-3",
+            "0x1.9285686cde875p+1",
+            "-0x1.cf6f2a835e8a1p-1"
+          ],
+          "seeds": {
+            "packmol": 1971482856,
+            "velocity": 883590109
+          }
+        },
+        {
+          "dir": "N32/f5a47d848aebc5b5",
+          "D": "0x1.f7aba165d1d53p-1",
+          "key": [
+            32,
+            "0x1.4f87355a2c35cp-3",
+            "0x1.940817a27f184p+1",
+            "-0x1.ddbc211b91130p-1"
+          ],
+          "seeds": {
+            "packmol": 138231045,
+            "velocity": 928466978
+          }
+        },
+        {
+          "dir": "N32/fa24a72f8010ee03",
+          "D": "0x1.047ed91f1092ap+0",
+          "key": [
+            32,
+            "0x1.4fab0a377d63bp-3",
+            "0x1.92a01c3e1b8dep+1",
+            "-0x1.d52d2270c8fe6p-1"
+          ],
+          "seeds": {
+            "packmol": 794917871,
+            "velocity": 793159429
+          }
+        }
+      ]
+    }
+  ]
+}

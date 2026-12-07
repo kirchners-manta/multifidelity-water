@@ -6,6 +6,8 @@ Run directory layout (``--workdir``)::
     cache/chain_{c:03d}/          evaluation cache of chain c (and MD output)
         N{n}/{key_hash}/result.json
         N{n}/{key_hash}/attempt_{k}/{siminp,simout,msd}/
+                                  with ``replicas`` > 1 on a level: one such
+                                  directory per replica of a parameter set
     chain_{c:03d}.hdf5            result of chain c
     <-o file>                     combined summary (default ``default.hdf5``)
 
@@ -32,15 +34,16 @@ import numpy as np
 
 from ..__version__ import __version__
 from ..argparser import constants
-from ..md.cache import CachedForwardModel
 from ..md.forward_model import DummyForwardModel, ForwardModel
 from ..md.pipeline import MDForwardModel
+from ..md.replicas import ReplicatedForwardModel
 from ..md.system import calc_cpus
 from .markov_chain import (
     as_int_list,
     build_config,
     make_config,
     resolve_likelihood_settings,
+    resolve_replicas,
     resolve_subchain_lengths,
     run_chain,
     write_results,
@@ -55,6 +58,9 @@ MANIFEST_NAME = "manifest.json"
 #: 1 = initial scheme, 2 = burn-in added to the chain length,
 #: 3 = MD protocol (250 ps equilibration + 1 ns production, longer minimiser cap),
 #: 4 = per-level likelihood with likelihood width t_k and finite-size correction C_k.
+#: Not bumped for the per-level ``replicas``: with one replica on every level a
+#: replay is unchanged (``test_replica_regression.py``), and any other value is
+#: a different setting, which the manifest refuses (``_STRICT_KEYS``).
 ALGORITHM_VERSION = 4
 
 #: Manifest entries that must be identical for a restart (error otherwise).
@@ -70,6 +76,7 @@ _STRICT_KEYS = (
     "likelihood_widths",
     "fs_correction",
     "fs_corrections",
+    "replicas",
     "params",
     "n_chains",
     "seed",
@@ -193,6 +200,7 @@ def build_settings(args: argparse.Namespace, seed: int) -> dict[str, Any]:
         "likelihood_widths": likelihood_widths,
         "fs_correction": args.fs_correction,
         "fs_corrections": fs_corrections,
+        "replicas": resolve_replicas(args),
         "params": args.params,
         "n_chains": int(args.n_chains),
         "seed": int(seed),
@@ -224,6 +232,7 @@ def config_from_settings(settings: dict[str, Any]) -> MFDAConfig:
         settings["burnin"],
         likelihood_widths=settings["likelihood_widths"],
         fs_corrections=settings["fs_corrections"],
+        replicas=settings["replicas"],
         print_level=settings["print_level"],
     )
 
@@ -260,7 +269,9 @@ def check_manifest(stored: dict[str, Any], settings: dict[str, Any]) -> None:
     """Compare the stored manifest with the current settings.
 
     Entries in ``_STRICT_KEYS`` must be identical. A manifest without
-    ``algorithm_version`` counts as version 1. Differences in ``_WARN_KEYS``
+    ``algorithm_version`` counts as version 1; a manifest without ``replicas``
+    (written before the option existed) counts as one replica on every level,
+    which is what such a run computed. Differences in ``_WARN_KEYS``
     (git hash, uncommitted changes, package version) only print a warning
     prefixed with ``Warning:``; ``lammps_cmd`` and ``print_level`` are not
     compared.
@@ -277,8 +288,12 @@ def check_manifest(stored: dict[str, Any], settings: dict[str, Any]) -> None:
     ValueError
         If any strict entry differs.
     """
-    # manifests written before the key existed are version 1
-    stored = {"algorithm_version": 1, **stored}
+    # manifests written before a key existed: version 1, one replica per level
+    stored = {
+        "algorithm_version": 1,
+        "replicas": [1] * len(stored.get("molecules", [])),
+        **stored,
+    }
     diffs = []
     for key in _STRICT_KEYS:
         old, new = stored.get(key), settings.get(key)
@@ -439,13 +454,20 @@ def _run_one_chain(
     Returns
     -------
     dict
-        ``chain``, ``estimator`` (list), ``n_hits``, ``n_computed``.
+        ``chain``, ``estimator`` (list), ``n_hits``, ``n_computed``. The
+        counters count cache entries, so every replica of an evaluation counts
+        once.
     """
     workdir = Path(workdir_str)
     config = config_from_settings(settings)
     cache_dir = workdir / "cache" / f"chain_{chain:03d}"
-    # each chain has its own cache so that processes never write to the same files
-    forward = CachedForwardModel(make_inner_model(settings, cache_dir), cache_dir)
+    # each chain has its own cache so that processes never write to the same files;
+    # with one replica per level this is the plain cached forward model
+    forward = ReplicatedForwardModel(
+        lambda: make_inner_model(settings, cache_dir),
+        cache_dir,
+        dict(zip(config.molecules, config.replicas)),
+    )
     rng = np.random.default_rng([settings["seed"], chain])
 
     if config.print_level == 1:
@@ -659,28 +681,63 @@ def markov_chain_eval(args: argparse.Namespace) -> int:
     return 0
 
 
-def required_cpus(args: argparse.Namespace) -> int:
-    """Return the number of CPUs needed for ``--chains`` concurrent MD runs.
+def cpus_per_level(args: argparse.Namespace) -> list[tuple[int, int, int]]:
+    """Return the molecules, replicas and CPUs per MD run of every level.
 
     Parameters
     ----------
     args : argparse.Namespace
-        Command line arguments (``n_molecules``, ``n_chains``).
+        Command line arguments (``n_molecules``, ``n_replicas``).
+
+    Returns
+    -------
+    list[tuple[int, int, int]]
+        Per level (level 1 first) ``(N_k, M_k, calc_cpus(N_k))``: one forward
+        evaluation on level ``k`` runs ``M_k`` MD simulations at the same
+        time, each on ``calc_cpus(N_k)`` cores.
+
+    Raises
+    ------
+    ValueError
+        If ``--molecules`` is missing or the number of replicas differs from
+        the number of levels.
+    """
+    molecules = as_int_list(args.n_molecules)
+    if not molecules:
+        raise ValueError("--molecules is required.")
+    return [
+        (n, m, calc_cpus(n))
+        for n, m in zip(molecules, resolve_replicas(args), strict=True)
+    ]
+
+
+def required_cpus(args: argparse.Namespace) -> int:
+    """Return the number of CPUs needed at the peak of a run.
+
+    A chain evaluates one level at a time, and all replicas of that evaluation
+    run concurrently. The peak of one chain is therefore the largest
+    ``M_k * calc_cpus(N_k)`` over the levels, and all chains may reach it at
+    the same time.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Command line arguments (``n_molecules``, ``n_chains``, ``n_replicas``).
 
     Returns
     -------
     int
+        ``chains * max_k(M_k * calc_cpus(N_k))``. Without replicas this is
         ``chains * calc_cpus(N_1)`` with ``N_1`` the largest molecule number.
 
     Raises
     ------
     ValueError
-        If ``--molecules`` is missing.
+        If ``--molecules`` is missing or the number of replicas differs from
+        the number of levels.
     """
-    molecules = as_int_list(args.n_molecules)
-    if not molecules:
-        raise ValueError("--molecules is required.")
-    return int(args.n_chains) * calc_cpus(max(molecules))
+    peak = max(m * cpus for _, m, cpus in cpus_per_level(args))
+    return int(args.n_chains) * peak
 
 
 def mfda_ncpu(args: argparse.Namespace) -> int:
@@ -706,7 +763,9 @@ def mfda_smoke(args: argparse.Namespace) -> int:
 
     Meant to test fftool, packmol, LAMMPS, TRAVIS and msdiff before a long run.
     The evaluation is stored in ``<workdir>/smoke/`` like any cached evaluation.
-    An evaluation that is already cached is not recomputed.
+    An evaluation that is already cached is not recomputed. With
+    ``--replicas M`` the evaluation consists of ``M`` concurrent replicas, as
+    in a chain, which tests that the allocation can run them side by side.
 
     Parameters
     ----------
@@ -721,7 +780,8 @@ def mfda_smoke(args: argparse.Namespace) -> int:
     Raises
     ------
     ValueError
-        If ``--molecules`` is not exactly one value.
+        If ``--molecules`` is not exactly one value, or ``--replicas`` is given
+        with another number of values.
     """
     molecules = as_int_list(args.n_molecules)
     if len(molecules) != 1:
@@ -735,16 +795,22 @@ def mfda_smoke(args: argparse.Namespace) -> int:
         "orthoboxy": bool(args.orthoboxy),
         "lammps_cmd": args.lammps_cmd,
     }
+    (n_replicas,) = resolve_replicas(args)
     cache_dir = Path(args.workdir) / "smoke"
-    forward = CachedForwardModel(make_inner_model(settings, cache_dir), cache_dir)
+    forward = ReplicatedForwardModel(
+        lambda: make_inner_model(settings, cache_dir), cache_dir, {n: n_replicas}
+    )
     theta = np.array(
         [constants.OPC3_EPSILON_OO, constants.OPC3_SIGMA_OO, constants.OPC3_CHARGE_O]
     )
     start = time.perf_counter()
     d = forward(n, theta)
     wall = time.perf_counter() - start
-    source = "cache" if forward.n_hits else "computed"
+    source = "cache" if forward.n_computed == 0 else "computed"
+    if n_replicas > 1:
+        source = f"mean of {n_replicas} replicas, {forward.n_computed} computed"
     print(f"N = {n}, theta = {theta.tolist()} (OPC3)")
     print(f"D = {d:.6f} 1e-9 m^2/s ({source}, {wall:.1f} s)")
-    print(f"Evaluation directory: {forward.entry_dir(n, theta)}")
+    for entry in forward.entry_dirs(n, theta):
+        print(f"Evaluation directory: {entry}")
     return 0

@@ -16,6 +16,10 @@ version. Hash, derived seeds and cache directory names of existing MFDA runs
 depend on it and must never change (``test/test_md/test_mfda_regression.py``).
 Every other combination uses the extended key
 ``(N, hex..., protocol, orthoboxy, seeds | None)``.
+
+Replicas: several independent evaluations of the same ``(N, theta)`` differ only
+in their seeds. Replica 0 is the evaluation described above; replica ``r >= 1``
+uses explicit seeds from :func:`replica_seeds` and therefore an extended key.
 """
 
 from __future__ import annotations
@@ -220,12 +224,55 @@ def derive_seeds(key: EvaluationKey) -> tuple[int, int]:
     """
     if len(key) == 7 and key[6] is not None:
         return key[6]
-    digest = _full_digest(key)
+    return _seeds_from_digest(_full_digest(key))
+
+
+def _seeds_from_digest(digest: str) -> tuple[int, int]:
+    """Map a SHA-256 hex digest to two MD seeds.
+
+    Parameters
+    ----------
+    digest : str
+        64 hex characters.
+
+    Returns
+    -------
+    tuple[int, int]
+        ``(packmol_seed, velocity_seed)``, both in ``[1, 2**31 - 1]``.
+    """
     # Two independent 64-bit slices of the digest; the modulo maps to [0, MAX-1]
     # and the +1 excludes 0, which some codes treat as "random seed".
     packmol = int(digest[16:32], 16) % MAX_SEED + 1
     velocity = int(digest[32:48], 16) % MAX_SEED + 1
     return packmol, velocity
+
+
+def replica_seeds(key: EvaluationKey, replica: int) -> tuple[int, int] | None:
+    """Return the explicit MD seeds of one replica of an evaluation.
+
+    Replicas are independent evaluations of the same ``(N, theta)``. Replica 0
+    is the evaluation without replicas: it has no explicit seeds, so its key,
+    cache directory and derived seeds are those of ``key``. Every further
+    replica gets seeds from the hash of ``(*key, "replica", replica)``, which
+    are passed on as explicit seeds and so become part of an extended key.
+
+    Parameters
+    ----------
+    key : tuple
+        Key of the evaluation without explicit seeds (replica 0), from
+        :func:`evaluation_key`.
+    replica : int
+        Index of the replica, ``>= 0``.
+
+    Returns
+    -------
+    tuple[int, int] | None
+        ``(packmol_seed, velocity_seed)`` for ``replica >= 1``, None for
+        replica 0.
+    """
+    if replica == 0:
+        return None
+    return _seeds_from_digest(_full_digest((*key, "replica", int(replica))))
 
 
 class DummyForwardModel:
@@ -234,10 +281,16 @@ class DummyForwardModel:
     The output is drawn from the distribution of the experimental measurements,
     with a mean that depends on ``N`` like the dummy of the first implementation.
     The generator is seeded from the hash of the evaluation key, so the same
-    ``(N, theta)`` always gives the same value without caching.
+    ``(N, theta)`` always gives the same value without caching. Explicit seeds
+    (replicas) give further values with the same distribution.
     """
 
-    def __call__(self, n_molecules: int, theta: np.ndarray) -> float:
+    def __call__(
+        self,
+        n_molecules: int,
+        theta: np.ndarray,
+        seeds: tuple[int, int] | None = None,
+    ) -> float:
         """Evaluate the dummy model.
 
         Parameters
@@ -246,14 +299,23 @@ class DummyForwardModel:
             Number of molecules in the system.
         theta : np.ndarray
             Parameters ``(epsilon_OO, sigma_OO, q_O)``.
+        seeds : tuple[int, int] | None, optional
+            Explicit ``(packmol_seed, velocity_seed)`` of a replica. Default:
+            the value of the first version of the dummy, which depends on
+            ``(N, theta)`` only.
 
         Returns
         -------
         float
             Dummy diffusion coefficient in 1e-9 m^2/s.
         """
-        key = evaluation_key(n_molecules, theta)
-        rng = np.random.default_rng(derive_seeds(key)[0])
+        key = evaluation_key(n_molecules, theta, seeds=seeds)
+        if seeds is None:
+            rng = np.random.default_rng(derive_seeds(key)[0])
+        else:
+            # the hash of the extended key: the value then depends on the
+            # seeds and on (N, theta), not on the seeds alone
+            rng = np.random.default_rng(int(key_hash(key), 16))
         return float(
             rng.normal(
                 loc=constants.TARGET_DIFFUSION_COEFFICIENT.mean()
