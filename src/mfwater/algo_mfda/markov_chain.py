@@ -14,6 +14,7 @@ import numpy as np
 
 from ..argparser import constants
 from ..md.forward_model import ForwardModel
+from .finite_size import resolve_fs_corrections
 from .multifidelity_mcmc import (
     ChainState,
     MFDAConfig,
@@ -162,6 +163,72 @@ def resolve_subchain_lengths(
     return values
 
 
+def as_float_list(value: float | Sequence[float] | None) -> list[float]:
+    """Normalise a command line value to a list of floats.
+
+    Parameters
+    ----------
+    value : float, Sequence[float] or None
+        Value as stored in the argument namespace.
+
+    Returns
+    -------
+    list[float]
+        The values as a list (empty for ``None``).
+    """
+    if value is None:
+        return []
+    if isinstance(value, (int, float)):
+        return [float(value)]
+    return [float(v) for v in value]
+
+
+def resolve_likelihood_settings(
+    args: argparse.Namespace,
+) -> tuple[list[float], list[float]]:
+    """Resolve ``--likelihood-widths`` and ``--fs-correction`` to per-level lists.
+
+    Neither option has a default: both must be given explicitly.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Command line arguments (``n_molecules``, ``likelihood_widths``,
+        ``fs_correction``, ``orthoboxy``).
+
+    Returns
+    -------
+    likelihood_widths : list[float]
+        Likelihood width ``t_k`` per level.
+    fs_corrections : list[float]
+        Finite-size correction ``C_k`` per level in 1e-9 m^2/s.
+
+    Raises
+    ------
+    ValueError
+        If an option is missing, the number of likelihood widths differs from the
+        number of levels, or the correction method is unknown.
+    """
+    molecules = as_int_list(args.n_molecules)
+    if args.likelihood_widths is None:
+        raise ValueError(
+            "--likelihood-widths is required: one likelihood width t_k per level "
+            "(len(--molecules) values, 0 is allowed)."
+        )
+    if args.fs_correction is None:
+        raise ValueError("--fs-correction is required: 'yeh-hummer' or 'none'.")
+    widths = as_float_list(args.likelihood_widths)
+    if len(widths) != len(molecules):
+        raise ValueError(
+            f"--likelihood-widths needs one value per level: {len(molecules)} "
+            f"(len(--molecules)), got {len(widths)}."
+        )
+    corr = resolve_fs_corrections(
+        args.fs_correction, molecules, bool(getattr(args, "orthoboxy", False))
+    )
+    return widths, corr
+
+
 def build_config(args: argparse.Namespace) -> MFDAConfig:
     """Build the algorithm settings from the command line arguments.
 
@@ -188,12 +255,15 @@ def build_config(args: argparse.Namespace) -> MFDAConfig:
     if not molecules:
         raise ValueError("--molecules is required.")
     sub = resolve_subchain_lengths(args.n_mc_subchain_lengths, len(molecules))
+    widths, corr = resolve_likelihood_settings(args)
     return make_config(
         molecules,
         sub,
         args.params,
         int(args.n_mc_chain_length),
         int(args.n_mc_burnin),
+        likelihood_widths=widths,
+        fs_corrections=corr,
         print_level=args.print_level,
     )
 
@@ -204,6 +274,9 @@ def make_config(
     params: str,
     chain_length: int,
     n_burnin: int,
+    *,
+    likelihood_widths: Sequence[float],
+    fs_corrections: Sequence[float],
     print_level: int = 0,
 ) -> MFDAConfig:
     """Build the :class:`MFDAConfig` with the OPC3 prior ``N(mu, diag(s**2))``.
@@ -220,6 +293,10 @@ def make_config(
         Fine-level steps ``M_1`` kept after the burn-in.
     n_burnin : int
         Burn-in steps ``B`` on the fine level (run in addition to ``M_1``).
+    likelihood_widths : Sequence[float]
+        Likelihood width ``t_k`` per level (level 1 first), 1e-9 m^2/s.
+    fs_corrections : Sequence[float]
+        Finite-size correction ``C_k`` per level (level 1 first), 1e-9 m^2/s.
     print_level : int
         ``0`` = silent, ``1`` = debug.
 
@@ -255,6 +332,8 @@ def make_config(
         free_mask=np.array(_FREE_MASKS[params], dtype=bool),
         chain_length=int(chain_length),
         n_burnin=int(n_burnin),
+        likelihood_widths=tuple(float(v) for v in likelihood_widths),
+        fs_corrections=tuple(float(v) for v in fs_corrections),
         print_level=print_level,
     )
 
@@ -308,4 +387,6 @@ def write_results(
         f.attrs["n_steps_total"] = config.n_burnin + config.chain_length
         f.attrs["molecules"] = np.array(config.molecules)
         f.attrs["subchain_lengths"] = np.array(config.subchain_lengths)
+        f.attrs["likelihood_widths"] = np.array(config.likelihood_widths)
+        f.attrs["fs_corrections"] = np.array(config.fs_corrections)
         f.attrs["free_mask"] = config.free_mask
