@@ -172,6 +172,51 @@ def test_manifest_without_replicas_counts_as_one_replica(tmp_path: Path) -> None
         run_manager.prepare_run(make_args(wd, "-o", "other.hdf5", *REPLICA_OPTION))
 
 
+# ------------------------------------------------------------ the smoke test
+def test_smoke_runs_the_replicas(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    argv = ["-a", "mfda-smoke", "--molecules", "32", "--workdir", str(tmp_path)]
+    args = parser().parse_args([*argv, "--replicas", "3"])
+    assert run_manager.mfda_smoke(args) == 0
+    out = capsys.readouterr().out
+    entries = sorted(p.parent for p in (tmp_path / "smoke").glob("N32/*/result.json"))
+    assert len(entries) == 3
+    values = [json.loads((e / "result.json").read_text())["D"] for e in entries]
+    assert f"D = {math.fsum(values) / 3:.6f} 1e-9 m^2/s" in out
+    assert "mean of 3 replicas, 3 computed" in out
+    assert (
+        sorted(
+            Path(line.split(": ", 1)[1])
+            for line in out.splitlines()
+            if line.startswith("Evaluation directory")
+        )
+        == entries
+    )
+    # a second call finds all replicas in the cache
+    assert run_manager.mfda_smoke(args) == 0
+    assert "mean of 3 replicas, 0 computed" in capsys.readouterr().out
+    with pytest.raises(ValueError, match="--replicas needs one value per level"):
+        run_manager.mfda_smoke(parser().parse_args([*argv, "--replicas", "3", "1"]))
+
+
+def test_smoke_output_without_replicas_is_unchanged(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = parser().parse_args(
+        ["-a", "mfda-smoke", "--molecules", "32", "--workdir", str(tmp_path)]
+    )
+    for source in ("computed", "cache"):
+        run_manager.mfda_smoke(args)
+        warning, *lines = capsys.readouterr().out.splitlines()
+        assert warning.startswith("Warning: --forward-model is not 'md'")
+        (entry,) = (tmp_path / "smoke").glob("N32/*")
+        d = json.loads((entry / "result.json").read_text())["D"]
+        assert lines[0].startswith("N = 32, theta = [")
+        assert lines[1].startswith(f"D = {d:.6f} 1e-9 m^2/s ({source}, ")
+        assert lines[2:] == [f"Evaluation directory: {entry}"]
+
+
 # ------------------------------------------------------- the chain's values
 def mean_dummy(n: int, theta: np.ndarray) -> float:
     """Mean of the dummy model over the replicas of ``REPLICAS``, by hand."""

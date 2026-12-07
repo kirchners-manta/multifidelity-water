@@ -34,7 +34,6 @@ import numpy as np
 
 from ..__version__ import __version__
 from ..argparser import constants
-from ..md.cache import CachedForwardModel
 from ..md.forward_model import DummyForwardModel, ForwardModel
 from ..md.pipeline import MDForwardModel
 from ..md.replicas import ReplicatedForwardModel
@@ -764,7 +763,9 @@ def mfda_smoke(args: argparse.Namespace) -> int:
 
     Meant to test fftool, packmol, LAMMPS, TRAVIS and msdiff before a long run.
     The evaluation is stored in ``<workdir>/smoke/`` like any cached evaluation.
-    An evaluation that is already cached is not recomputed.
+    An evaluation that is already cached is not recomputed. With
+    ``--replicas M`` the evaluation consists of ``M`` concurrent replicas, as
+    in a chain, which tests that the allocation can run them side by side.
 
     Parameters
     ----------
@@ -779,7 +780,8 @@ def mfda_smoke(args: argparse.Namespace) -> int:
     Raises
     ------
     ValueError
-        If ``--molecules`` is not exactly one value.
+        If ``--molecules`` is not exactly one value, or ``--replicas`` is given
+        with another number of values.
     """
     molecules = as_int_list(args.n_molecules)
     if len(molecules) != 1:
@@ -793,16 +795,22 @@ def mfda_smoke(args: argparse.Namespace) -> int:
         "orthoboxy": bool(args.orthoboxy),
         "lammps_cmd": args.lammps_cmd,
     }
+    (n_replicas,) = resolve_replicas(args)
     cache_dir = Path(args.workdir) / "smoke"
-    forward = CachedForwardModel(make_inner_model(settings, cache_dir), cache_dir)
+    forward = ReplicatedForwardModel(
+        lambda: make_inner_model(settings, cache_dir), cache_dir, {n: n_replicas}
+    )
     theta = np.array(
         [constants.OPC3_EPSILON_OO, constants.OPC3_SIGMA_OO, constants.OPC3_CHARGE_O]
     )
     start = time.perf_counter()
     d = forward(n, theta)
     wall = time.perf_counter() - start
-    source = "cache" if forward.n_hits else "computed"
+    source = "cache" if forward.n_computed == 0 else "computed"
+    if n_replicas > 1:
+        source = f"mean of {n_replicas} replicas, {forward.n_computed} computed"
     print(f"N = {n}, theta = {theta.tolist()} (OPC3)")
     print(f"D = {d:.6f} 1e-9 m^2/s ({source}, {wall:.1f} s)")
-    print(f"Evaluation directory: {forward.entry_dir(n, theta)}")
+    for entry in forward.entry_dirs(n, theta):
+        print(f"Evaluation directory: {entry}")
     return 0
