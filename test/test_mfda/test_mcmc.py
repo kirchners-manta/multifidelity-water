@@ -48,6 +48,7 @@ def make_args(**kw: object) -> argparse.Namespace:
         n_mc_burnin=0,
         likelihood_widths=[0.0, 0.0, 0.0],
         fs_correction="none",
+        n_replicas=None,
         orthoboxy=False,
         params="lj",
         seed=1,
@@ -412,3 +413,30 @@ def test_likelihood_settings_validation() -> None:
         build_config(make_args(likelihood_widths=[0.1, 0.1]))
     with pytest.raises(ValueError, match="fs-correction"):
         build_config(make_args(fs_correction="bogus"))
+
+
+def test_replicas_validation() -> None:
+    kw = dict(
+        molecules=(8, 4),
+        subchain_lengths=(1,),
+        means=np.zeros(3),
+        kernel_noise=np.ones(3),
+        free_mask=np.ones(3, dtype=bool),
+        chain_length=1,
+        n_burnin=0,
+        likelihood_widths=(0.0, 0.0),
+        fs_corrections=(0.0, 0.0),
+    )
+    # default: one replica on every level
+    assert MFDAConfig(**kw).replicas == (1, 1)
+    assert MFDAConfig(**kw, replicas=(4, 1)).replicas == (4, 1)
+    with pytest.raises(ValueError, match="Expected 2 values for replicas"):
+        MFDAConfig(**kw, replicas=(4,))
+    with pytest.raises(ValueError, match="Expected 2 values for replicas"):
+        MFDAConfig(**kw, replicas=(4, 1, 1))
+    with pytest.raises(ValueError, match=r"--replicas\) must be >= 1"):
+        MFDAConfig(**kw, replicas=(4, 0))
+    assert build_config(make_args()).replicas == (1, 1, 1)
+    assert build_config(make_args(n_replicas=[1, 2, 3])).replicas == (1, 2, 3)
+    with pytest.raises(ValueError, match="one value per level"):
+        build_config(make_args(n_replicas=[2, 1]))

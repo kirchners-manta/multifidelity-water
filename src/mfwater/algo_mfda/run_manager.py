@@ -6,6 +6,8 @@ Run directory layout (``--workdir``)::
     cache/chain_{c:03d}/          evaluation cache of chain c (and MD output)
         N{n}/{key_hash}/result.json
         N{n}/{key_hash}/attempt_{k}/{siminp,simout,msd}/
+                                  with ``replicas`` > 1 on a level: one such
+                                  directory per replica of a parameter set
     chain_{c:03d}.hdf5            result of chain c
     <-o file>                     combined summary (default ``default.hdf5``)
 
@@ -35,12 +37,14 @@ from ..argparser import constants
 from ..md.cache import CachedForwardModel
 from ..md.forward_model import DummyForwardModel, ForwardModel
 from ..md.pipeline import MDForwardModel
+from ..md.replicas import ReplicatedForwardModel
 from ..md.system import calc_cpus
 from .markov_chain import (
     as_int_list,
     build_config,
     make_config,
     resolve_likelihood_settings,
+    resolve_replicas,
     resolve_subchain_lengths,
     run_chain,
     write_results,
@@ -55,6 +59,9 @@ MANIFEST_NAME = "manifest.json"
 #: 1 = initial scheme, 2 = burn-in added to the chain length,
 #: 3 = MD protocol (250 ps equilibration + 1 ns production, longer minimiser cap),
 #: 4 = per-level likelihood with likelihood width t_k and finite-size correction C_k.
+#: Not bumped for the per-level ``replicas``: with one replica on every level a
+#: replay is unchanged (``test_replica_regression.py``), and any other value is
+#: a different setting, which the manifest refuses (``_STRICT_KEYS``).
 ALGORITHM_VERSION = 4
 
 #: Manifest entries that must be identical for a restart (error otherwise).
@@ -70,6 +77,7 @@ _STRICT_KEYS = (
     "likelihood_widths",
     "fs_correction",
     "fs_corrections",
+    "replicas",
     "params",
     "n_chains",
     "seed",
@@ -193,6 +201,7 @@ def build_settings(args: argparse.Namespace, seed: int) -> dict[str, Any]:
         "likelihood_widths": likelihood_widths,
         "fs_correction": args.fs_correction,
         "fs_corrections": fs_corrections,
+        "replicas": resolve_replicas(args),
         "params": args.params,
         "n_chains": int(args.n_chains),
         "seed": int(seed),
@@ -224,6 +233,7 @@ def config_from_settings(settings: dict[str, Any]) -> MFDAConfig:
         settings["burnin"],
         likelihood_widths=settings["likelihood_widths"],
         fs_corrections=settings["fs_corrections"],
+        replicas=settings["replicas"],
         print_level=settings["print_level"],
     )
 
@@ -260,7 +270,9 @@ def check_manifest(stored: dict[str, Any], settings: dict[str, Any]) -> None:
     """Compare the stored manifest with the current settings.
 
     Entries in ``_STRICT_KEYS`` must be identical. A manifest without
-    ``algorithm_version`` counts as version 1. Differences in ``_WARN_KEYS``
+    ``algorithm_version`` counts as version 1; a manifest without ``replicas``
+    (written before the option existed) counts as one replica on every level,
+    which is what such a run computed. Differences in ``_WARN_KEYS``
     (git hash, uncommitted changes, package version) only print a warning
     prefixed with ``Warning:``; ``lammps_cmd`` and ``print_level`` are not
     compared.
@@ -277,8 +289,12 @@ def check_manifest(stored: dict[str, Any], settings: dict[str, Any]) -> None:
     ValueError
         If any strict entry differs.
     """
-    # manifests written before the key existed are version 1
-    stored = {"algorithm_version": 1, **stored}
+    # manifests written before a key existed: version 1, one replica per level
+    stored = {
+        "algorithm_version": 1,
+        "replicas": [1] * len(stored.get("molecules", [])),
+        **stored,
+    }
     diffs = []
     for key in _STRICT_KEYS:
         old, new = stored.get(key), settings.get(key)
@@ -439,13 +455,20 @@ def _run_one_chain(
     Returns
     -------
     dict
-        ``chain``, ``estimator`` (list), ``n_hits``, ``n_computed``.
+        ``chain``, ``estimator`` (list), ``n_hits``, ``n_computed``. The
+        counters count cache entries, so every replica of an evaluation counts
+        once.
     """
     workdir = Path(workdir_str)
     config = config_from_settings(settings)
     cache_dir = workdir / "cache" / f"chain_{chain:03d}"
-    # each chain has its own cache so that processes never write to the same files
-    forward = CachedForwardModel(make_inner_model(settings, cache_dir), cache_dir)
+    # each chain has its own cache so that processes never write to the same files;
+    # with one replica per level this is the plain cached forward model
+    forward = ReplicatedForwardModel(
+        lambda: make_inner_model(settings, cache_dir),
+        cache_dir,
+        dict(zip(config.molecules, config.replicas)),
+    )
     rng = np.random.default_rng([settings["seed"], chain])
 
     if config.print_level == 1:

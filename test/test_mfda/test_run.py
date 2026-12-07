@@ -155,6 +155,7 @@ def test_restart_skips_finished_chains_and_refuses_complete_run(
         ["--chains", "2"],
         ["--likelihood-widths", "0.01", "0.02", "0.04"],
         ["--fs-correction", "none"],
+        ["--replicas", "2", "1", "1"],
     ],
 )
 def test_manifest_mismatch(tmp_path: Path, extra: list[str]) -> None:

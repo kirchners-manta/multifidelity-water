@@ -72,7 +72,9 @@ def run_summary(workdir: Path) -> dict[str, Any]:
     return {"combined_estimator": combined, "chains": chains}
 
 
-@pytest.mark.parametrize("extra", [[]], ids=["no-option"])
+@pytest.mark.parametrize(
+    "extra", [[], ["--replicas", "1", "1", "1"]], ids=["no-option", "one-replica"]
+)
 def test_run_without_replicas_matches_recorded_run(
     tmp_path: Path, extra: list[str]
 ) -> None:

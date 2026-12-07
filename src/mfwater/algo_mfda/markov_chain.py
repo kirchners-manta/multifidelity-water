@@ -229,6 +229,39 @@ def resolve_likelihood_settings(
     return widths, corr
 
 
+def resolve_replicas(args: argparse.Namespace) -> list[int]:
+    """Resolve ``--replicas`` to the number of replicas per level.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Command line arguments (``n_molecules``, ``n_replicas``).
+
+    Returns
+    -------
+    list[int]
+        Number of replicas per level (level 1 first); one replica on every
+        level if the option was omitted.
+
+    Raises
+    ------
+    ValueError
+        If the number of values differs from the number of levels. A single
+        value is not repeated for all levels, because the levels differ
+        strongly in cost.
+    """
+    n_levels = len(as_int_list(args.n_molecules))
+    if args.n_replicas is None:
+        return [1] * n_levels
+    values = as_int_list(args.n_replicas)
+    if len(values) != n_levels:
+        raise ValueError(
+            f"--replicas needs one value per level: {n_levels} "
+            f"(len(--molecules)), got {len(values)}."
+        )
+    return values
+
+
 def build_config(args: argparse.Namespace) -> MFDAConfig:
     """Build the algorithm settings from the command line arguments.
 
@@ -249,7 +282,9 @@ def build_config(args: argparse.Namespace) -> MFDAConfig:
     Raises
     ------
     ValueError
-        If ``--molecules`` is missing or :class:`MFDAConfig` rejects the settings.
+        If ``--molecules`` is missing, the number of likelihood widths or
+        replicas differs from the number of levels, or :class:`MFDAConfig`
+        rejects the settings.
     """
     molecules = as_int_list(args.n_molecules)
     if not molecules:
@@ -264,6 +299,7 @@ def build_config(args: argparse.Namespace) -> MFDAConfig:
         int(args.n_mc_burnin),
         likelihood_widths=widths,
         fs_corrections=corr,
+        replicas=resolve_replicas(args),
         print_level=args.print_level,
     )
 
@@ -277,6 +313,7 @@ def make_config(
     *,
     likelihood_widths: Sequence[float],
     fs_corrections: Sequence[float],
+    replicas: Sequence[int] = (),
     print_level: int = 0,
 ) -> MFDAConfig:
     """Build the :class:`MFDAConfig` with the OPC3 prior ``N(mu, diag(s**2))``.
@@ -297,6 +334,9 @@ def make_config(
         Likelihood width ``t_k`` per level (level 1 first), 1e-9 m^2/s.
     fs_corrections : Sequence[float]
         Finite-size correction ``C_k`` per level (level 1 first), 1e-9 m^2/s.
+    replicas : Sequence[int]
+        Number of replicas per level (level 1 first); empty for one replica on
+        every level.
     print_level : int
         ``0`` = silent, ``1`` = debug.
 
@@ -334,6 +374,7 @@ def make_config(
         n_burnin=int(n_burnin),
         likelihood_widths=tuple(float(v) for v in likelihood_widths),
         fs_corrections=tuple(float(v) for v in fs_corrections),
+        replicas=tuple(int(m) for m in replicas),
         print_level=print_level,
     )
 
@@ -389,4 +430,5 @@ def write_results(
         f.attrs["subchain_lengths"] = np.array(config.subchain_lengths)
         f.attrs["likelihood_widths"] = np.array(config.likelihood_widths)
         f.attrs["fs_corrections"] = np.array(config.fs_corrections)
+        f.attrs["replicas"] = np.array(config.replicas)
         f.attrs["free_mask"] = config.free_mask

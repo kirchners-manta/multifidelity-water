@@ -57,15 +57,22 @@ class MFDAConfig:
         in 1e-9 m^2/s.
     print_level : int
         ``0`` = silent, ``1`` = debug output.
+    replicas : tuple[int, ...]
+        Number of independent forward evaluations (replicas) per level (level 1
+        first) whose mean ``D`` enters the likelihood. Default (empty): one
+        replica on every level. The algorithm does not use it; the forward
+        model passed to the chain does the averaging
+        (:class:`mfwater.md.replicas.ReplicatedForwardModel`).
 
     Raises
     ------
     ValueError
         If array shapes are inconsistent, no component is free, molecule
         numbers are not strictly descending, a length is out of range, or the
-        number of subchain lengths, likelihood widths or corrections does not match
-        the number of levels, or a likelihood width is negative or not finite, or a
-        correction is not finite.
+        number of subchain lengths, likelihood widths, corrections or replicas
+        does not match the number of levels, or a likelihood width is negative
+        or not finite, or a correction is not finite, or a number of replicas
+        is below one.
     """
 
     molecules: tuple[int, ...]
@@ -78,9 +85,12 @@ class MFDAConfig:
     likelihood_widths: tuple[float, ...]
     fs_corrections: tuple[float, ...]
     print_level: int = 0
+    replicas: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
         """Validate the configuration and make the arrays read-only."""
+        if not self.replicas:
+            object.__setattr__(self, "replicas", (1,) * len(self.molecules))
         if len(self.molecules) < 2:
             raise ValueError(
                 "At least two levels are required (--molecules needs two or more values)."
@@ -107,6 +117,7 @@ class MFDAConfig:
         for name, option in (
             ("likelihood_widths", "--likelihood-widths"),
             ("fs_corrections", "--fs-correction"),
+            ("replicas", "--replicas"),
         ):
             values = getattr(self, name)
             if len(values) != len(self.molecules):
@@ -119,6 +130,10 @@ class MFDAConfig:
         if any(v < 0 for v in self.likelihood_widths):
             raise ValueError(
                 f"likelihood widths (--likelihood-widths) must be >= 0, got {list(self.likelihood_widths)}."
+            )
+        if any(m < 1 for m in self.replicas):
+            raise ValueError(
+                f"replicas (--replicas) must be >= 1, got {list(self.replicas)}."
             )
         if not (self.means.shape == self.kernel_noise.shape == self.free_mask.shape):
             raise ValueError("means, kernel_noise and free_mask must share one shape.")
