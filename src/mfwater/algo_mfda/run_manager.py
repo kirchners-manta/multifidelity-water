@@ -682,28 +682,63 @@ def markov_chain_eval(args: argparse.Namespace) -> int:
     return 0
 
 
-def required_cpus(args: argparse.Namespace) -> int:
-    """Return the number of CPUs needed for ``--chains`` concurrent MD runs.
+def cpus_per_level(args: argparse.Namespace) -> list[tuple[int, int, int]]:
+    """Return the molecules, replicas and CPUs per MD run of every level.
 
     Parameters
     ----------
     args : argparse.Namespace
-        Command line arguments (``n_molecules``, ``n_chains``).
+        Command line arguments (``n_molecules``, ``n_replicas``).
+
+    Returns
+    -------
+    list[tuple[int, int, int]]
+        Per level (level 1 first) ``(N_k, M_k, calc_cpus(N_k))``: one forward
+        evaluation on level ``k`` runs ``M_k`` MD simulations at the same
+        time, each on ``calc_cpus(N_k)`` cores.
+
+    Raises
+    ------
+    ValueError
+        If ``--molecules`` is missing or the number of replicas differs from
+        the number of levels.
+    """
+    molecules = as_int_list(args.n_molecules)
+    if not molecules:
+        raise ValueError("--molecules is required.")
+    return [
+        (n, m, calc_cpus(n))
+        for n, m in zip(molecules, resolve_replicas(args), strict=True)
+    ]
+
+
+def required_cpus(args: argparse.Namespace) -> int:
+    """Return the number of CPUs needed at the peak of a run.
+
+    A chain evaluates one level at a time, and all replicas of that evaluation
+    run concurrently. The peak of one chain is therefore the largest
+    ``M_k * calc_cpus(N_k)`` over the levels, and all chains may reach it at
+    the same time.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Command line arguments (``n_molecules``, ``n_chains``, ``n_replicas``).
 
     Returns
     -------
     int
+        ``chains * max_k(M_k * calc_cpus(N_k))``. Without replicas this is
         ``chains * calc_cpus(N_1)`` with ``N_1`` the largest molecule number.
 
     Raises
     ------
     ValueError
-        If ``--molecules`` is missing.
+        If ``--molecules`` is missing or the number of replicas differs from
+        the number of levels.
     """
-    molecules = as_int_list(args.n_molecules)
-    if not molecules:
-        raise ValueError("--molecules is required.")
-    return int(args.n_chains) * calc_cpus(max(molecules))
+    peak = max(m * cpus for _, m, cpus in cpus_per_level(args))
+    return int(args.n_chains) * peak
 
 
 def mfda_ncpu(args: argparse.Namespace) -> int:

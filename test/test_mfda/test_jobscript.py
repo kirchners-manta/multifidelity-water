@@ -151,6 +151,38 @@ def test_ntasks_exceeds_node(in_tmp: Path) -> None:
     assert not (in_tmp / "run-mfda-testcluster.sh").exists()
 
 
+def test_ntasks_count_the_replicas(in_tmp: Path) -> None:
+    # 2 chains x max(3 replicas x calc_cpus(64) = 6, 1 x calc_cpus(32) = 1)
+    run, cluster = write_inputs(in_tmp, extra_run="replicas = [3, 1]\n")
+    mfda_jobscript(parse(run, cluster))
+    text = (in_tmp / "run-mfda-testcluster.sh").read_text()
+    assert "#SBATCH --ntasks=12\n" in text
+    assert "#SBATCH --nodes=1\n" in text
+
+
+def test_replicas_exceeding_the_node_are_refused(in_tmp: Path) -> None:
+    run, cluster = write_inputs(in_tmp, cores=8, extra_run="replicas = [3, 1]\n")
+    with pytest.raises(ValueError) as err:
+        mfda_jobscript(parse(run, cluster))
+    msg = str(err.value)
+    # the message names every number that enters the count
+    assert "12 tasks do not fit on one node of 'testcluster' (8 cores)" in msg
+    assert "2 chain(s) x 6" in msg
+    assert "N=64: 3 x 2 = 6" in msg and "N=32: 1 x 1 = 1" in msg
+    assert "--chains" in msg and "--replicas" in msg
+    assert not (in_tmp / "run-mfda-testcluster.sh").exists()
+    # without the replicas the same run fits (2 chains x 2 cores)
+    run.write_text(run.read_text().replace("replicas = [3, 1]\n", ""))
+    assert mfda_jobscript(parse(run, cluster)) == 0
+
+
+def test_replicas_are_validated(in_tmp: Path) -> None:
+    run, cluster = write_inputs(in_tmp, extra_run="replicas = [3]\n")
+    with pytest.raises(ValueError, match="--replicas needs one value per level"):
+        mfda_jobscript(parse(run, cluster))
+    assert not (in_tmp / "run-mfda-testcluster.sh").exists()
+
+
 def test_invalid_run_settings(in_tmp: Path) -> None:
     run, cluster = write_inputs(in_tmp)
     run.write_text(RUN_TOML.format(workdir="./w").replace("[64, 32]", "[32, 64]"))

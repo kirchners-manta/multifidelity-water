@@ -292,6 +292,32 @@ def test_ncpu(capsys: pytest.CaptureFixture[str]) -> None:
     assert capsys.readouterr().out.strip() == "24"  # 3 * calc_cpus(1000) = 3 * 8
 
 
+@pytest.mark.parametrize(
+    "replicas, chains, expected",
+    [
+        # calc_cpus is 8, 2, 1 for N = 1024, 128, 32
+        (["4", "1", "1"], "2", 64),  # 2 x max(4 x 8, 1 x 2, 1 x 1)
+        (["1", "8", "1"], "1", 16),  # the peak can be on a coarse level
+        (["1", "1", "1"], "3", 24),  # as without the option
+    ],
+)
+def test_ncpu_counts_the_replicas(
+    capsys: pytest.CaptureFixture[str], replicas: list[str], chains: str, expected: int
+) -> None:
+    argv = ["-a", "mfda-ncpu", "--molecules", "1024", "128", "32", "--chains", chains]
+    args = parser().parse_args([*argv, "--replicas", *replicas])
+    assert run_manager.required_cpus(args) == expected
+    assert run_manager.mfda_ncpu(args) == 0
+    assert capsys.readouterr().out.strip() == str(expected)
+    assert run_manager.cpus_per_level(args) == [
+        (1024, int(replicas[0]), 8),
+        (128, int(replicas[1]), 2),
+        (32, int(replicas[2]), 1),
+    ]
+    with pytest.raises(ValueError, match="--replicas needs one value per level"):
+        run_manager.required_cpus(parser().parse_args([*argv, "--replicas", "4"]))
+
+
 def test_smoke(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     args = parser().parse_args(
         ["-a", "mfda-smoke", "--molecules", "32", "--workdir", str(tmp_path)]

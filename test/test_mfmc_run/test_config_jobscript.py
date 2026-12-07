@@ -187,7 +187,11 @@ def test_write_once(tmp_path: Path) -> None:
 
 
 def test_mfda_jobscript_byte_identical() -> None:
-    """The generalised generator reproduces the MFDA script of commit 063aada exactly."""
+    """The generalised generator reproduces the MFDA script of commit 063aada.
+
+    The reference files differ from that commit only in the comment on the
+    number of tasks, which was reworded when replicas were added.
+    """
     profile = load_profile("marvin")
     for set_cmd, name in (
         (True, "jobscript_mfda_marvin.sh"),
