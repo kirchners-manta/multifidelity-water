@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from pathlib import Path
 
 import h5py
@@ -159,6 +160,58 @@ def test_read_samples_paper_and_old_format(tmp_path: Path) -> None:
         f.create_group("models")["seeds"] = np.ones((2, 3), dtype=np.int32)
     with pytest.raises(ValueError, match="lj_params"):
         read_samples(tmp_path / "bad.hdf5")
+
+
+def _mixed_writer(
+    label: str = "mfmc-run", values: tuple[float, ...] = (1.0, np.nan)
+) -> Callable[[h5py.File], None]:
+    """Return a writer with a string attribute, NaN-containing numbers and strings."""
+
+    def w(f: h5py.File) -> None:
+        f.attrs["last_algo"] = label
+        f.attrs["rmse"] = np.array(values)
+        f.attrs["files"] = ["a.hdf5", "b.hdf5"]
+        f.create_dataset("d", data=np.array(values))
+        f.create_dataset("names", data=np.array(["x", "y"], dtype=h5py.string_dtype()))
+
+    return w
+
+
+def test_write_once_equal_content_with_strings(tmp_path: Path) -> None:
+    """Two jobs writing identical content, strings included, must both succeed."""
+    path = tmp_path / "x.hdf5"
+    assert write_hdf5_once(path, _mixed_writer())
+    assert not write_hdf5_once(path, _mixed_writer())
+
+
+def test_write_once_detects_string_attribute_difference(tmp_path: Path) -> None:
+    path = tmp_path / "x.hdf5"
+    assert write_hdf5_once(path, _mixed_writer("mfmc-run"))
+    with pytest.raises(RuntimeError, match="last_algo"):
+        write_hdf5_once(path, _mixed_writer("other"))
+
+
+def test_write_once_detects_numeric_nan_difference(tmp_path: Path) -> None:
+    """NaN equals NaN, but a changed number is reported for attribute and dataset."""
+    path = tmp_path / "x.hdf5"
+    assert write_hdf5_once(path, _mixed_writer())
+    with pytest.raises(RuntimeError, match="rmse") as err:
+        write_hdf5_once(path, _mixed_writer(values=(2.0, np.nan)))
+    assert "/d: data differ" in str(err.value)
+
+
+def test_write_once_detects_string_dataset_difference(tmp_path: Path) -> None:
+    path = tmp_path / "x.hdf5"
+
+    def writer(names: list[str]) -> Callable[[h5py.File], None]:
+        def w(f: h5py.File) -> None:
+            f.create_dataset("names", data=np.array(names, dtype=h5py.string_dtype()))
+
+        return w
+
+    assert write_hdf5_once(path, writer(["x", "y"]))
+    with pytest.raises(RuntimeError, match="names: data differ"):
+        write_hdf5_once(path, writer(["x", "z"]))
 
 
 def test_write_once(tmp_path: Path) -> None:
