@@ -529,13 +529,21 @@ def log_likelihood(
 ) -> float:
     """Logarithmic likelihood of a diffusion coefficient given the reference data.
 
-    ``log L_k(D) = -(Dbar_exp - (D + C_k))^2 / (2 (sigma_exp^2 / alpha + t_k^2))``
+    ``log L_k(D) = -(Dbar_exp - (D + C_k))^2 / (2 (sigma_exp^2 + t_k^2))``
 
     ``Dbar_exp`` is the mean and ``sigma_exp`` the standard deviation (``ddof=0``)
-    of the ``alpha`` reference values. Terms independent of ``D`` are dropped, so
-    only differences of this function are meaningful. For ``t_k = C_k = 0`` its
-    differences equal those of the former likelihood
-    ``-0.5 sum_h (D - D_h)^2 / sigma_exp^2``.
+    of the reference values. Terms independent of ``D`` are dropped, so only
+    differences of this function are meaningful. For ``t_k = C_k = 0`` it is a
+    Gaussian in ``D`` around ``Dbar_exp`` with standard deviation ``sigma_exp``,
+    so ``log L(D) - log L(Dbar_exp) = -(D - Dbar_exp)^2 / (2 sigma_exp^2)``.
+
+    The standard deviation, not the standard error ``sigma_exp / sqrt(alpha)``,
+    is the uncertainty of the mean. The 24 reference values come from different
+    studies (21 from the compilation in Table I of Pruppacher 1972,
+    doi 10.1063/1.1676831, and 3 from the 25 degC row of Table 1 of Holz et al.
+    2000, doi 10.1039/B005319H) and differ systematically between studies. Their
+    errors therefore do not average out as for independent measurements of one
+    true value, and the standard error would understate the uncertainty.
 
     Parameters
     ----------
@@ -553,8 +561,7 @@ def log_likelihood(
         The logarithmic likelihood (up to a constant).
     """
     reference_values = constants.TARGET_DIFFUSION_COEFFICIENT
-    alpha = reference_values.size
-    variance = reference_values.std() ** 2 / alpha + likelihood_width**2
+    variance = reference_values.std() ** 2 + likelihood_width**2
     residual = reference_values.mean() - (input_val + fs_correction)
     return float(-(residual**2) / (2.0 * variance))
 

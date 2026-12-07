@@ -6,6 +6,12 @@ of two chains with the dummy forward model. It holds, per chain, the SHA-256 of
 the bytes of every dataset of ``chain_{c}.hdf5`` and, per cache entry, the
 directory name (``N{n}/{key_hash}``), the key, the seeds and ``D``.
 
+The file was regenerated once, for ``ALGORITHM_VERSION`` 5, because the likelihood
+now uses the standard deviation of the reference values instead of the standard
+error (key ``regenerated_for``). It was rewritten with ``run_summary`` below from
+the same arguments and seed; with the old variance ``sigma_exp^2 / alpha`` in
+``log_likelihood`` the new code reproduces the old file bit for bit.
+
 Do not regenerate the file to make a failing test pass: a failure means that
 existing caches, manifests or running chains would be invalidated.
 """

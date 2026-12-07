@@ -1,5 +1,6 @@
 {
   "recorded_from_commit": "7930f25cb9dea07f3c162d555dcc50c1647392f3",
+  "regenerated_for": "algorithm_version 5 (standard deviation in the likelihood), branch mfda-likelihood-sd",
   "argv": [
     "-a",
     "markov-chain",
@@ -28,41 +29,27 @@
     "2"
   ],
   "combined_estimator": [
-    "0x1.4ed8124b40a1ap-3",
-    "0x1.94c0e85754d59p+1",
-    "-0x1.cc780142be79cp-1"
+    "0x1.4ec0b2a5a849cp-3",
+    "0x1.94df741500d4ap+1",
+    "-0x1.cc147161cde3ap-1"
   ],
   "chains": [
     {
       "datasets": {
-        "contributions": "c7404487d59a08186dd28613cc8d253b93e49745e9f9ca3fc3e3a3bf1e066d5a",
-        "estimator": "8ea4aa72caf18d2a2cdd47840c940ae17625a55f22d004a3dd2c0b68080024df",
-        "proposals_level1": "9c41d6d7755e9f46cee5540d043923349e4b3f2ed4280c554ead5497db1e5feb",
-        "proposals_level2": "058f61511b98c237865e13c91502ebf9928b8672ebb91e5517bf0af14618e2f3",
+        "contributions": "7fd869ebb68c2239e83540e5e68bdc250fbe0f49456a48ed791581fa4b77cacb",
+        "estimator": "8e38b23d49ddd3736b4fd30806e22f230722a48774d06187c5a61c382156fc15",
+        "proposals_level1": "59af6d31dc2e26926eca7d78a709d898d924fa165e5552c9725e482447308e17",
+        "proposals_level2": "10804e938ce6313c8d3a6bdbe47e036cbc20485ba65a37c48705d5b5d902dd1e",
         "samples_level1": "4f74c5f41038990b8eb6b9101d7dcbf7b0f7f26957295915947da1b73b360f84",
-        "samples_level2": "1ddc5f437ea92d7a18baf0f679a5755a34cab9605140c3cccd08a586019d11b8",
-        "samples_level3": "28af2a2fc381687975d85cff55fa5028e7565cc14ca49a8c8863ecfad8736aff"
+        "samples_level2": "afab0d49562763b51755df9afbedc4ebeac62e76bf649425d10ed511f092ce8c",
+        "samples_level3": "9c36ca1c852ad4a2ac66770d06c5a8795158016015325b83f9b57971b4290982"
       },
       "estimator": [
-        "0x1.4e962dee7e6a2p-3",
-        "0x1.96a971b79fc5ap+1",
-        "-0x1.cd29f5f9ef762p-1"
+        "0x1.4e758c60a8ccdp-3",
+        "0x1.96baa6d6f1d6bp+1",
+        "-0x1.cbf86a6c43285p-1"
       ],
       "entries": [
-        {
-          "dir": "N16/00a75e4b883872e4",
-          "D": "0x1.95a21cfd40c26p-1",
-          "key": [
-            16,
-            "0x1.4e4557141bab2p-3",
-            "0x1.98bc69ddffe24p+1",
-            "-0x1.cd65f8a2010b4p-1"
-          ],
-          "seeds": {
-            "packmol": 1413179134,
-            "velocity": 580817421
-          }
-        },
         {
           "dir": "N16/02d87a92bd5347f7",
           "D": "0x1.4eb6a43881825p+0",
@@ -89,6 +76,20 @@
           "seeds": {
             "packmol": 630434771,
             "velocity": 2948183
+          }
+        },
+        {
+          "dir": "N16/137deb2ebcf4dfa5",
+          "D": "0x1.a1ff3ba53a629p-1",
+          "key": [
+            16,
+            "0x1.4ebf4f3bd6f86p-3",
+            "0x1.9651435982aa2p+1",
+            "-0x1.c245888a12cbbp-1"
+          ],
+          "seeds": {
+            "packmol": 1078698277,
+            "velocity": 1517268415
           }
         },
         {
@@ -120,20 +121,6 @@
           }
         },
         {
-          "dir": "N16/1d2aaa3a01c042b6",
-          "D": "0x1.1bb64854db319p+0",
-          "key": [
-            16,
-            "0x1.4d7473953bbd4p-3",
-            "0x1.92afd1cfe5862p+1",
-            "-0x1.dae23eb284a65p-1"
-          ],
-          "seeds": {
-            "packmol": 833365649,
-            "velocity": 1788897604
-          }
-        },
-        {
           "dir": "N16/1d976eb4cdb6e417",
           "D": "0x1.d21499c881c5ep-1",
           "key": [
@@ -162,20 +149,6 @@
           }
         },
         {
-          "dir": "N16/291c0d3814ec61f4",
-          "D": "0x1.98fa5c1aec892p-1",
-          "key": [
-            16,
-            "0x1.4f7504df7c60dp-3",
-            "0x1.9753370bc0c34p+1",
-            "-0x1.bdfd72a636891p-1"
-          ],
-          "seeds": {
-            "packmol": 1137269865,
-            "velocity": 911537246
-          }
-        },
-        {
           "dir": "N16/2de383d3475c8add",
           "D": "0x1.35b773ef33e8fp+0",
           "key": [
@@ -201,20 +174,6 @@
           "seeds": {
             "packmol": 2034536391,
             "velocity": 1546656292
-          }
-        },
-        {
-          "dir": "N16/2f82793669dcf56f",
-          "D": "0x1.d03581200bb4ep-1",
-          "key": [
-            16,
-            "0x1.4df3aa66fd222p-3",
-            "0x1.94537cb608665p+1",
-            "-0x1.c61e50aeb3fc9p-1"
-          ],
-          "seeds": {
-            "packmol": 1555883831,
-            "velocity": 1915075403
           }
         },
         {
@@ -358,6 +317,20 @@
           }
         },
         {
+          "dir": "N16/565cde3d9a7addc2",
+          "D": "0x1.46a2069bc3059p-1",
+          "key": [
+            16,
+            "0x1.4c33c8b016648p-3",
+            "0x1.95c61b651f6b2p+1",
+            "-0x1.dee72d953e95fp-1"
+          ],
+          "seeds": {
+            "packmol": 1522373037,
+            "velocity": 1927334180
+          }
+        },
+        {
           "dir": "N16/57aa84a37fe5bad5",
           "D": "0x1.022f35adeeb00p+0",
           "key": [
@@ -372,17 +345,31 @@
           }
         },
         {
-          "dir": "N16/61f946da980d452a",
-          "D": "0x1.b7a4078d5bd67p-1",
+          "dir": "N16/58d3719eecf0d5fb",
+          "D": "0x1.8298a039afc15p-1",
           "key": [
             16,
-            "0x1.5080842ad1c2bp-3",
-            "0x1.95cd5512edf59p+1",
-            "-0x1.d684a20b0268ep-1"
+            "0x1.4e3d932cba10cp-3",
+            "0x1.987856d7fd1c2p+1",
+            "-0x1.e8410bf73f325p-1"
           ],
           "seeds": {
-            "packmol": 1547658786,
-            "velocity": 1830660212
+            "packmol": 1007098370,
+            "velocity": 1609784203
+          }
+        },
+        {
+          "dir": "N16/5ce0089afa844b38",
+          "D": "0x1.b581653d18e84p-1",
+          "key": [
+            16,
+            "0x1.4e8e9b762a1efp-3",
+            "0x1.96b131d018f83p+1",
+            "-0x1.da2564466fd40p-1"
+          ],
+          "seeds": {
+            "packmol": 1806694419,
+            "velocity": 617474905
           }
         },
         {
@@ -442,6 +429,20 @@
           }
         },
         {
+          "dir": "N16/73078b1a4548caf2",
+          "D": "0x1.165cbde26c4adp+0",
+          "key": [
+            16,
+            "0x1.4df0f9e55a582p-3",
+            "0x1.996ba2185409cp+1",
+            "-0x1.c5de2c25b3c5bp-1"
+          ],
+          "seeds": {
+            "packmol": 2089256374,
+            "velocity": 362884085
+          }
+        },
+        {
           "dir": "N16/7482a2e122e1aaa6",
           "D": "0x1.0fa5d5683759ep+0",
           "key": [
@@ -467,20 +468,6 @@
           "seeds": {
             "packmol": 464411682,
             "velocity": 1762612730
-          }
-        },
-        {
-          "dir": "N16/7885b9ea21502344",
-          "D": "0x1.542a8fe6a51bep-1",
-          "key": [
-            16,
-            "0x1.4dce4cac02d0cp-3",
-            "0x1.989dfb2ec3ed6p+1",
-            "-0x1.da2f27b82c211p-1"
-          ],
-          "seeds": {
-            "packmol": 955469728,
-            "velocity": 1972742398
           }
         },
         {
@@ -568,6 +555,20 @@
           }
         },
         {
+          "dir": "N16/8fc99dfacca496d1",
+          "D": "0x1.67a0a814df36bp-1",
+          "key": [
+            16,
+            "0x1.4d3150dde477cp-3",
+            "0x1.90f8608060a9ep+1",
+            "-0x1.d865aa5077565p-1"
+          ],
+          "seeds": {
+            "packmol": 186096144,
+            "velocity": 1911375261
+          }
+        },
+        {
           "dir": "N16/905fc1422b9fd27f",
           "D": "0x1.ba344f15a1256p-1",
           "key": [
@@ -624,20 +625,6 @@
           }
         },
         {
-          "dir": "N16/a3de453684ac245c",
-          "D": "0x1.b460d0dd702b6p-1",
-          "key": [
-            16,
-            "0x1.4f2055a372859p-3",
-            "0x1.990f6aa8b5adfp+1",
-            "-0x1.cf0a0277bd83dp-1"
-          ],
-          "seeds": {
-            "packmol": 1678772084,
-            "velocity": 1544086307
-          }
-        },
-        {
           "dir": "N16/a8b23bdbcc06775b",
           "D": "0x1.a3ca2d41340e2p-1",
           "key": [
@@ -663,20 +650,6 @@
           "seeds": {
             "packmol": 824577920,
             "velocity": 222679209
-          }
-        },
-        {
-          "dir": "N16/ac0b356701e2c2e3",
-          "D": "0x1.030b30e461ce1p+0",
-          "key": [
-            16,
-            "0x1.50417c3abce37p-3",
-            "0x1.9565966ebc0e1p+1",
-            "-0x1.c6b5452a3ead1p-1"
-          ],
-          "seeds": {
-            "packmol": 1720156881,
-            "velocity": 1575331725
           }
         },
         {
@@ -722,20 +695,6 @@
           }
         },
         {
-          "dir": "N16/b26144c8f984f70f",
-          "D": "0x1.2b1a3c9408d67p+0",
-          "key": [
-            16,
-            "0x1.4eefa1ddc5ac2p-3",
-            "0x1.996f591f4bfc0p+1",
-            "-0x1.e6e9de341a8c2p-1"
-          ],
-          "seeds": {
-            "packmol": 1992733962,
-            "velocity": 277978853
-          }
-        },
-        {
           "dir": "N16/ba85b57fa3e04dba",
           "D": "0x1.058284af93dcfp+0",
           "key": [
@@ -750,17 +709,17 @@
           }
         },
         {
-          "dir": "N16/bd749fdf017be4d0",
-          "D": "0x1.dc81639a8e84bp-1",
+          "dir": "N16/c5823ca45df63800",
+          "D": "0x1.c5edf639bbc23p-1",
           "key": [
             16,
-            "0x1.4c94cf17b1f1bp-3",
-            "0x1.988442b4526efp+1",
-            "-0x1.ebaba782e94e1p-1"
+            "0x1.4e62f0e7b4622p-3",
+            "0x1.942dd85f41951p+1",
+            "-0x1.d43034edc70ddp-1"
           ],
           "seeds": {
-            "packmol": 1831832097,
-            "velocity": 152793833
+            "packmol": 1351117099,
+            "velocity": 425277084
           }
         },
         {
@@ -820,6 +779,20 @@
           }
         },
         {
+          "dir": "N16/e4ac06f8ef5fdbca",
+          "D": "0x1.2f43c7bc1aa62p+0",
+          "key": [
+            16,
+            "0x1.4de450ac801dfp-3",
+            "0x1.95fe428eccde7p+1",
+            "-0x1.c0a17eb456532p-1"
+          ],
+          "seeds": {
+            "packmol": 494545430,
+            "velocity": 182813158
+          }
+        },
+        {
           "dir": "N16/e9ccd4c9f492deba",
           "D": "0x1.3d232b1920f70p+0",
           "key": [
@@ -876,6 +849,20 @@
           }
         },
         {
+          "dir": "N16/ef43b7d659bb7ced",
+          "D": "0x1.1555749fb3cb2p+0",
+          "key": [
+            16,
+            "0x1.4f17702048dfcp-3",
+            "0x1.96906abd31c36p+1",
+            "-0x1.daecde6ef469ep-1"
+          ],
+          "seeds": {
+            "packmol": 1055227639,
+            "velocity": 1510209394
+          }
+        },
+        {
           "dir": "N16/ef8e42c2ebb4c884",
           "D": "0x1.0bad1727bd931p+0",
           "key": [
@@ -901,6 +888,20 @@
           "seeds": {
             "packmol": 1004851462,
             "velocity": 74475616
+          }
+        },
+        {
+          "dir": "N16/f955d0c73e97aed4",
+          "D": "0x1.d5aac3f296c73p-1",
+          "key": [
+            16,
+            "0x1.4e06418663932p-3",
+            "0x1.9a33947faac9bp+1",
+            "-0x1.c799309f8e56cp-1"
+          ],
+          "seeds": {
+            "packmol": 841561671,
+            "velocity": 2012114082
           }
         },
         {
@@ -946,20 +947,6 @@
           }
         },
         {
-          "dir": "N32/3537cf459c194a87",
-          "D": "0x1.6ebfd6ec49714p+0",
-          "key": [
-            32,
-            "0x1.4f0930072d2cfp-3",
-            "0x1.997436632b987p+1",
-            "-0x1.d99f741d8c10cp-1"
-          ],
-          "seeds": {
-            "packmol": 2098635023,
-            "velocity": 905279268
-          }
-        },
-        {
           "dir": "N32/3b8cc55b18d08ffe",
           "D": "0x1.9573ddcd3c91fp-1",
           "key": [
@@ -974,6 +961,20 @@
           }
         },
         {
+          "dir": "N32/3e23e400b0d2624a",
+          "D": "0x1.15d26f8d69f59p+0",
+          "key": [
+            32,
+            "0x1.4df0f9e55a582p-3",
+            "0x1.996ba2185409cp+1",
+            "-0x1.c5de2c25b3c5bp-1"
+          ],
+          "seeds": {
+            "packmol": 1725966821,
+            "velocity": 1707353995
+          }
+        },
+        {
           "dir": "N32/42e3cc93ebca0e2c",
           "D": "0x1.5f71073e6512fp+0",
           "key": [
@@ -985,6 +986,20 @@
           "seeds": {
             "packmol": 742902927,
             "velocity": 567860687
+          }
+        },
+        {
+          "dir": "N32/507a31f6e322cf06",
+          "D": "0x1.b366807ff0c68p+0",
+          "key": [
+            32,
+            "0x1.4f17702048dfcp-3",
+            "0x1.96906abd31c36p+1",
+            "-0x1.daecde6ef469ep-1"
+          ],
+          "seeds": {
+            "packmol": 1976936838,
+            "velocity": 85778074
           }
         },
         {
@@ -1044,20 +1059,6 @@
           }
         },
         {
-          "dir": "N32/8f2bda548753e4ad",
-          "D": "0x1.3ce2e207d8fc9p+0",
-          "key": [
-            32,
-            "0x1.502c3499b3a87p-3",
-            "0x1.949da407654e2p+1",
-            "-0x1.c4fa40b0641c0p-1"
-          ],
-          "seeds": {
-            "packmol": 1744569814,
-            "velocity": 345911931
-          }
-        },
-        {
           "dir": "N32/8fa6d98754fdb519",
           "D": "0x1.239d28d5eaee7p+0",
           "key": [
@@ -1097,6 +1098,20 @@
           "seeds": {
             "packmol": 1437777195,
             "velocity": 1267574309
+          }
+        },
+        {
+          "dir": "N32/a46cc9938a06c6d2",
+          "D": "0x1.1de989f70000ep+0",
+          "key": [
+            32,
+            "0x1.4d66b2c13ec34p-3",
+            "0x1.9460f9a20bb0ep+1",
+            "-0x1.d37581f376dbcp-1"
+          ],
+          "seeds": {
+            "packmol": 1364831578,
+            "velocity": 1056727896
           }
         },
         {
@@ -1156,17 +1171,17 @@
           }
         },
         {
-          "dir": "N64/1ae10e865ef8bce7",
-          "D": "0x1.c83dee0c383a0p+0",
+          "dir": "N64/19f9bac915eeaa9d",
+          "D": "0x1.36a800d5f8073p+0",
           "key": [
             64,
-            "0x1.4f0930072d2cfp-3",
-            "0x1.997436632b987p+1",
-            "-0x1.d99f741d8c10cp-1"
+            "0x1.4f17702048dfcp-3",
+            "0x1.96906abd31c36p+1",
+            "-0x1.daecde6ef469ep-1"
           ],
           "seeds": {
-            "packmol": 2005525470,
-            "velocity": 933068929
+            "packmol": 959563774,
+            "velocity": 1834258391
           }
         },
         {
@@ -1243,18 +1258,18 @@
     },
     {
       "datasets": {
-        "contributions": "03e66d5f8127e10415276242847bfd98febafebfd14449f550bbc12eecab1eb3",
-        "estimator": "d93d77e26b5040dd3010928211102cf5580f3e4f318cb880c4a3b550f6fdb3a7",
+        "contributions": "203da88123cf4a8d3d38857e09e4d0270211e213972c1eadcf4d7cab8c6b4397",
+        "estimator": "e57ccb856ef99524470348934af53cb423f332a65970dddd27f52eb622afc346",
         "proposals_level1": "40c6fc7d1d2d3027e36271a03e2e68ecc26527be9ad10ccc992a96d8735b5d8c",
-        "proposals_level2": "141b06445fa664ae45dac6e72808d64ca9cb2c5761308e44b463ba5b000ec975",
+        "proposals_level2": "2421d239d085031a77ee3040ad5615fa622f09ba4f34446dac49304dfc3910d9",
         "samples_level1": "40c6fc7d1d2d3027e36271a03e2e68ecc26527be9ad10ccc992a96d8735b5d8c",
         "samples_level2": "4d93edc48c508695ee0494c48592ac78a717a997bf1a53cda7f310dc1834b830",
-        "samples_level3": "591cc72c0c5ffa9060feb4ceeb192c5499dce9c12025fc65d608b6f10ea3176b"
+        "samples_level3": "b9f31f862ab3f71d0e6287635871542562e518fb84c375052ce30e265464b21d"
       },
       "estimator": [
-        "0x1.4f19f6a802d92p-3",
-        "0x1.92d85ef709e58p+1",
-        "-0x1.cbc60c8b8d7d5p-1"
+        "0x1.4f0bd8eaa7c6ap-3",
+        "0x1.930441530fd2ap+1",
+        "-0x1.cc307857589efp-1"
       ],
       "entries": [
         {
@@ -1342,6 +1357,20 @@
           }
         },
         {
+          "dir": "N16/1b529772b95bb0d8",
+          "D": "0x1.ecdc91c4102c2p-1",
+          "key": [
+            16,
+            "0x1.4f860132033dep-3",
+            "0x1.956eed7bec681p+1",
+            "-0x1.e57dc8a4f536dp-1"
+          ],
+          "seeds": {
+            "packmol": 587619554,
+            "velocity": 2002789242
+          }
+        },
+        {
           "dir": "N16/1ccd71266b0d50be",
           "D": "0x1.15268b9c83938p+0",
           "key": [
@@ -1412,6 +1441,20 @@
           }
         },
         {
+          "dir": "N16/49f7937053c5ba5d",
+          "D": "0x1.9d1cee555137ap-1",
+          "key": [
+            16,
+            "0x1.52b1b7f628b9dp-3",
+            "0x1.9407412231e7cp+1",
+            "-0x1.dab2eb5b73cdfp-1"
+          ],
+          "seeds": {
+            "packmol": 1392764639,
+            "velocity": 203308797
+          }
+        },
+        {
           "dir": "N16/5b3218c1023e4aaa",
           "D": "0x1.af51192de8f52p-1",
           "key": [
@@ -1437,20 +1480,6 @@
           "seeds": {
             "packmol": 114547569,
             "velocity": 917145823
-          }
-        },
-        {
-          "dir": "N16/62557399026e6770",
-          "D": "0x1.1d9ab13a449f9p+0",
-          "key": [
-            16,
-            "0x1.4c84090b34909p-3",
-            "0x1.92b0d7f2f74b6p+1",
-            "-0x1.c966076cf14fap-1"
-          ],
-          "seeds": {
-            "packmol": 416510075,
-            "velocity": 1061869606
           }
         },
         {
@@ -1594,20 +1623,6 @@
           }
         },
         {
-          "dir": "N16/86bc05b966e27579",
-          "D": "0x1.0bcaa8a9993dbp+0",
-          "key": [
-            16,
-            "0x1.50ce9f478a36dp-3",
-            "0x1.93a52f0c601eep+1",
-            "-0x1.e36cf97af5f6bp-1"
-          ],
-          "seeds": {
-            "packmol": 778870322,
-            "velocity": 1054950527
-          }
-        },
-        {
           "dir": "N16/896623641f2ad2d7",
           "D": "0x1.489d0afeb7372p-1",
           "key": [
@@ -1706,20 +1721,6 @@
           }
         },
         {
-          "dir": "N16/99fc0f74b50545a1",
-          "D": "0x1.16d6c083ff1f5p+0",
-          "key": [
-            16,
-            "0x1.4e7127a6e8c11p-3",
-            "0x1.8f15f02d5e42ep+1",
-            "-0x1.c1936a7b52f09p-1"
-          ],
-          "seeds": {
-            "packmol": 1187823584,
-            "velocity": 1037825888
-          }
-        },
-        {
           "dir": "N16/9a24be741aeb3f56",
           "D": "0x1.a4f8a4a274f1ap-1",
           "key": [
@@ -1776,6 +1777,34 @@
           }
         },
         {
+          "dir": "N16/a4139436dd52245d",
+          "D": "0x1.37483a94e8602p+0",
+          "key": [
+            16,
+            "0x1.4edb5527f237ap-3",
+            "0x1.925210367bf35p+1",
+            "-0x1.dbba55a85a451p-1"
+          ],
+          "seeds": {
+            "packmol": 748973987,
+            "velocity": 493283845
+          }
+        },
+        {
+          "dir": "N16/a5077cdc9aae055b",
+          "D": "0x1.cb601f0e6c761p-1",
+          "key": [
+            16,
+            "0x1.4e717dce33b9cp-3",
+            "0x1.93316ef9162dcp+1",
+            "-0x1.cdb4c0e7e1c09p-1"
+          ],
+          "seeds": {
+            "packmol": 685905423,
+            "velocity": 1711271184
+          }
+        },
+        {
           "dir": "N16/a9504f5bf3ee15c1",
           "D": "0x1.b510d49ae4b9ep-1",
           "key": [
@@ -1787,20 +1816,6 @@
           "seeds": {
             "packmol": 1793057808,
             "velocity": 1921905355
-          }
-        },
-        {
-          "dir": "N16/b14fb124fce4bafb",
-          "D": "0x1.26539ab636d64p+0",
-          "key": [
-            16,
-            "0x1.4e6bb99880bf7p-3",
-            "0x1.93492437ce458p+1",
-            "-0x1.d8cff300a3138p-1"
-          ],
-          "seeds": {
-            "packmol": 998455377,
-            "velocity": 15427808
           }
         },
         {
@@ -1916,6 +1931,20 @@
           }
         },
         {
+          "dir": "N16/c5f8678b8f87973e",
+          "D": "0x1.b53c8d0ab0976p-1",
+          "key": [
+            16,
+            "0x1.4b669c1a1af7dp-3",
+            "0x1.92181138ad31dp+1",
+            "-0x1.dff60e3b1eca8p-1"
+          ],
+          "seeds": {
+            "packmol": 2002795976,
+            "velocity": 1096129102
+          }
+        },
+        {
           "dir": "N16/c6815096598b7573",
           "D": "0x1.13f732be3ef10p+0",
           "key": [
@@ -1944,20 +1973,6 @@
           }
         },
         {
-          "dir": "N16/c74837c6f9fc005a",
-          "D": "0x1.c67daabbf77cdp-1",
-          "key": [
-            16,
-            "0x1.4aab08f951f9cp-3",
-            "0x1.92b33b823608ep+1",
-            "-0x1.e432b0cfdeec1p-1"
-          ],
-          "seeds": {
-            "packmol": 127622597,
-            "velocity": 990225481
-          }
-        },
-        {
           "dir": "N16/caaa58d0b331487a",
           "D": "0x1.ca0135793abdbp-1",
           "key": [
@@ -1969,20 +1984,6 @@
           "seeds": {
             "packmol": 1568285166,
             "velocity": 750866691
-          }
-        },
-        {
-          "dir": "N16/cbec80247275c9b0",
-          "D": "0x1.cc563c088d524p-1",
-          "key": [
-            16,
-            "0x1.4fbb0ecc41d66p-3",
-            "0x1.91f740cc98671p+1",
-            "-0x1.c7bfc1fff60b2p-1"
-          ],
-          "seeds": {
-            "packmol": 2080962380,
-            "velocity": 1148598133
           }
         },
         {
@@ -2084,6 +2085,20 @@
           }
         },
         {
+          "dir": "N16/f0cf0c14524df59e",
+          "D": "0x1.891314ec095e1p-1",
+          "key": [
+            16,
+            "0x1.4d9e50a4b70f0p-3",
+            "0x1.94d6a137156dfp+1",
+            "-0x1.d613dd114372fp-1"
+          ],
+          "seeds": {
+            "packmol": 1885257410,
+            "velocity": 97382589
+          }
+        },
+        {
           "dir": "N16/f71426f7586e769c",
           "D": "0x1.171baad2bd7b6p+0",
           "key": [
@@ -2109,20 +2124,6 @@
           "seeds": {
             "packmol": 377302482,
             "velocity": 1898921035
-          }
-        },
-        {
-          "dir": "N32/08045e9434d54577",
-          "D": "0x1.84538bb164f3bp+0",
-          "key": [
-            32,
-            "0x1.4c9c84f8419ffp-3",
-            "0x1.920a64817e191p+1",
-            "-0x1.de5572ca84116p-1"
-          ],
-          "seeds": {
-            "packmol": 1913013361,
-            "velocity": 521605930
           }
         },
         {
@@ -2165,6 +2166,20 @@
           "seeds": {
             "packmol": 17192886,
             "velocity": 230931199
+          }
+        },
+        {
+          "dir": "N32/425258fda61ea938",
+          "D": "0x1.0ee0542f80fbap+0",
+          "key": [
+            32,
+            "0x1.4ca1358378b8ap-3",
+            "0x1.91fdaf7bce3c2p+1",
+            "-0x1.d35442f1266f7p-1"
+          ],
+          "seeds": {
+            "packmol": 466759541,
+            "velocity": 1602802994
           }
         },
         {
@@ -2252,6 +2267,20 @@
           }
         },
         {
+          "dir": "N32/89166a443a8a3ced",
+          "D": "0x1.805e1927d2dffp+0",
+          "key": [
+            32,
+            "0x1.4f9279e4891dcp-3",
+            "0x1.92800f6fdf54ap+1",
+            "-0x1.cf7e88b37d52cp-1"
+          ],
+          "seeds": {
+            "packmol": 1714891130,
+            "velocity": 2085711982
+          }
+        },
+        {
           "dir": "N32/a56c1fb2941a4c5c",
           "D": "0x1.4e875bd1dfa3bp+0",
           "key": [
@@ -2280,20 +2309,6 @@
           }
         },
         {
-          "dir": "N32/ad6c6ddb98b7fcdf",
-          "D": "0x1.49775b220d753p+0",
-          "key": [
-            32,
-            "0x1.4e6bb99880bf7p-3",
-            "0x1.93492437ce458p+1",
-            "-0x1.d8cff300a3138p-1"
-          ],
-          "seeds": {
-            "packmol": 1269042082,
-            "velocity": 1752260363
-          }
-        },
-        {
           "dir": "N32/b1e7eadc3c20712e",
           "D": "0x1.20839693b54a0p+0",
           "key": [
@@ -2308,31 +2323,17 @@
           }
         },
         {
-          "dir": "N32/bcb7d9bc0e76f919",
-          "D": "0x1.5c53c659113a7p+0",
+          "dir": "N32/bc0d886879342939",
+          "D": "0x1.c9541b80638d8p-1",
           "key": [
             32,
-            "0x1.4be5a262afba9p-3",
-            "0x1.9298d9c557133p+1",
-            "-0x1.d790e585e6910p-1"
+            "0x1.4f860132033dep-3",
+            "0x1.956eed7bec681p+1",
+            "-0x1.e57dc8a4f536dp-1"
           ],
           "seeds": {
-            "packmol": 908374300,
-            "velocity": 713879214
-          }
-        },
-        {
-          "dir": "N32/c048fc1024fd60ea",
-          "D": "0x1.42edc17846fc2p+0",
-          "key": [
-            32,
-            "0x1.4feabbc663e15p-3",
-            "0x1.92c91979c401ep+1",
-            "-0x1.b978479bf3bc3p-1"
-          ],
-          "seeds": {
-            "packmol": 691648434,
-            "velocity": 2000934203
+            "packmol": 772182788,
+            "velocity": 582148051
           }
         },
         {

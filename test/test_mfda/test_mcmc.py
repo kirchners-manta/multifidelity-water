@@ -256,19 +256,18 @@ def test_estimator_errors() -> None:
 # --- likelihood with likelihood width t_k and finite-size correction C_k ------------
 
 
-def _old_log_likelihood(d: float) -> float:
-    """Former likelihood: -0.5 sum_h (D - D_h)^2 / sigma_exp^2."""
+def _zero_width_log_likelihood(d: float) -> float:
+    """Likelihood for t_k = C_k = 0 up to a constant: -(D - Dbar)^2 / (2 sigma^2)."""
     ref = constants.TARGET_DIFFUSION_COEFFICIENT
-    return float(-0.5 * np.sum((d - ref) ** 2) / ref.std() ** 2)
+    return float(-0.5 * (d - ref.mean()) ** 2 / ref.std() ** 2)
 
 
 def _hand_log_likelihood(d: float, s: float, c: float) -> float:
     """Target formula evaluated with plain Python floats."""
     ref = [float(x) for x in constants.TARGET_DIFFUSION_COEFFICIENT]
-    alpha = len(ref)
-    mean = sum(ref) / alpha
-    var0 = sum((x - mean) ** 2 for x in ref) / alpha  # ddof = 0
-    return -((mean - (d + c)) ** 2) / (2.0 * (var0 / alpha + s**2))
+    mean = sum(ref) / len(ref)
+    var0 = sum((x - mean) ** 2 for x in ref) / len(ref)  # ddof = 0
+    return -((mean - (d + c)) ** 2) / (2.0 * (var0 + s**2))
 
 
 def test_log_likelihood_hand_value() -> None:
@@ -282,15 +281,38 @@ def test_log_likelihood_hand_value() -> None:
     assert log_likelihood(d, 0.5, c) > log_likelihood(d, s, c)
 
 
-def test_zero_noise_zero_correction_matches_old_differences() -> None:
+def test_log_likelihood_uses_standard_deviation_not_standard_error() -> None:
+    # fails for a variance sigma_exp^2 / alpha + t_k^2 (the standard error)
+    ref = constants.TARGET_DIFFUSION_COEFFICIENT
+    mean, sigma = float(ref.mean()), float(ref.std())
+    assert ref.size == 24
+    assert mean == pytest.approx(2.3914, abs=5e-5)
+    assert sigma == pytest.approx(0.171, abs=5e-4)
+    # t_k = C_k = 0: log L(D) - log L(Dbar) = -(D - Dbar)^2 / (2 sigma^2)
+    at_mean = log_likelihood(mean, 0.0, 0.0)
+    for d in (1.5, 2.2, 2.6, 3.4):
+        assert log_likelihood(d, 0.0, 0.0) - at_mean == pytest.approx(
+            -((d - mean) ** 2) / (2.0 * sigma**2), rel=1e-12
+        )
+    # one standard deviation away: -1/2, not -alpha/2
+    assert log_likelihood(mean + sigma, 0.0, 0.0) - at_mean == pytest.approx(-0.5)
+    # with a width: variance sigma^2 + t^2, here at D - Dbar = 0.2 and t = 0.3
+    t = 0.3
+    expected = -(0.2**2) / (2.0 * (sigma**2 + t**2))
+    assert log_likelihood(mean + 0.2, t, 0.0) - at_mean == pytest.approx(
+        expected, rel=1e-12
+    )
+
+
+def test_zero_settings_match_gaussian_around_the_mean() -> None:
     # constants are dropped, so compare differences of log L, not absolute values
     ds = [1.5, 2.3, 2.6, 3.4]
     new = [log_likelihood(d, 0.0, 0.0) for d in ds]
-    old = [_old_log_likelihood(d) for d in ds]
-    np.testing.assert_allclose(np.diff(new), np.diff(old), rtol=1e-12)
+    ref = [_zero_width_log_likelihood(d) for d in ds]
+    np.testing.assert_allclose(np.diff(new), np.diff(ref), rtol=1e-12)
 
 
-def test_zero_settings_reproduce_old_acceptance_ratios() -> None:
+def test_zero_settings_reproduce_gaussian_acceptance_ratios() -> None:
     cfg = make_config(
         (64, 32, 16),
         (2, 3),
@@ -302,13 +324,13 @@ def test_zero_settings_reproduce_old_acceptance_ratios() -> None:
     )
     cur, prop = np.array([0.16, 3.1, -0.9]), np.array([0.17, 3.2, -0.9])
     p = acceptance_probability(1, cfg, cur, prop, toy_forward)
-    old = (
-        _old_log_likelihood(toy_forward(64, prop))
-        + _old_log_likelihood(toy_forward(32, cur))
-        - _old_log_likelihood(toy_forward(64, cur))
-        - _old_log_likelihood(toy_forward(32, prop))
+    expected = (
+        _zero_width_log_likelihood(toy_forward(64, prop))
+        + _zero_width_log_likelihood(toy_forward(32, cur))
+        - _zero_width_log_likelihood(toy_forward(64, cur))
+        - _zero_width_log_likelihood(toy_forward(32, prop))
     )
-    assert p == pytest.approx(min(1.0, float(np.exp(old))), rel=1e-12)
+    assert p == pytest.approx(min(1.0, float(np.exp(expected))), rel=1e-12)
 
 
 def _level_forward(n: int, theta: np.ndarray) -> float:
@@ -378,7 +400,9 @@ def test_chemical_mh_uses_coarsest_level_settings() -> None:
         return run_chain(cfg, toy_forward, np.random.default_rng(4)).samples[2]
 
     base = chain((0.1, 0.1, 0.1), (0.0, 0.0, 0.0))
-    last = chain((0.1, 0.1, 0.002), (0.0, 0.0, 0.0))
+    # only the correction is changed here: with the width sigma_exp^2 + t_k^2 the
+    # toy chain is too insensitive to t_3 alone
+    last = chain((0.1, 0.1, 0.1), (0.0, 0.0, 0.5))
     assert not np.array_equal(base, last)
 
 

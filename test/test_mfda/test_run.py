@@ -231,11 +231,11 @@ def test_manifest_stores_algorithm_version_and_git_dirty(tmp_path: Path) -> None
     wd = tmp_path / "run"
     markov_chain_eval(make_args(wd))
     data = json.loads((wd / "manifest.json").read_text())
-    assert data["algorithm_version"] == run_manager.ALGORITHM_VERSION == 4
+    assert data["algorithm_version"] == run_manager.ALGORITHM_VERSION == 5
     assert "git_dirty" in data
 
 
-@pytest.mark.parametrize("old", [_DELETE, 1, 2, 3])
+@pytest.mark.parametrize("old", [_DELETE, 1, 2, 3, 4])
 def test_old_algorithm_version_refused(tmp_path: Path, old: object) -> None:
     wd = tmp_path / "run"
     markov_chain_eval(make_args(wd))
@@ -359,7 +359,7 @@ def test_manifest_stores_likelihood_settings(tmp_path: Path) -> None:
     wd = tmp_path / "run"
     _, settings, _ = run_manager.prepare_run(make_args(wd))
     stored = json.loads((wd / "manifest.json").read_text())
-    assert stored["algorithm_version"] == 4
+    assert stored["algorithm_version"] == 5
     assert stored["likelihood_widths"] == [0.01, 0.02, 0.03]
     assert stored["fs_correction"] == "yeh-hummer"
     assert stored["fs_corrections"] == [
