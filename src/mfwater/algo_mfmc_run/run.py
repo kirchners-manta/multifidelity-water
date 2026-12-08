@@ -679,7 +679,13 @@ def plan_budget(
                 f"the computed allocation.\n  {shown}\n  {replayed}"
             )
             m_star = o_m
-            unspent = budget - float(np.sum(o_m * cal.w[list(o_sel)]))
+            cost = float(np.sum(o_m * cal.w[list(o_sel)]))
+            unspent = budget - cost
+            if unspent < 0:
+                print(
+                    f"Warning: budget {budget:g}: the replayed allocation costs "
+                    f"{cost:g}, more than the budget; unspent = {unspent:g}."
+                )
             selected, source = o_sel, "oms"
         return BudgetPlan(
             index,
