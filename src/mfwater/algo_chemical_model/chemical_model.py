@@ -31,7 +31,7 @@ import numpy.typing as npt
 from .. import constants
 from ..algo_input import check_input_file, model_groups
 from ..md.lammps_log import parse_lammps_log
-from ..md.system import calc_box_size, calc_cpus  # noqa: F401  (re-export)
+from ..md.system import calc_box_size, calc_cpus
 from ..msdiff_io import parse_msdiff_d_raw
 
 #: Datasets written by ``chemmodel-prep`` into the ``models`` group.
