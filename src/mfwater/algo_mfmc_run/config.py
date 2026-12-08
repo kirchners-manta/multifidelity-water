@@ -92,6 +92,8 @@ class MFMCRunConfig:
         Budgets in core-seconds (the unit of the cost ``w``), distinct, positive.
     forward_model : str
         ``md`` or ``dummy`` (correlated dummy, for dry runs).
+    workdir : Path
+        Run directory.
     params : str
         ``lj``, ``q`` or ``lj-q``: which parameters are perturbed.
     orthoboxy : bool
@@ -118,8 +120,6 @@ class MFMCRunConfig:
     replay_use_oms_allocation : bool
         Use model set and ``n_evals`` of the replayed ``oms`` files instead of the
         computed allocation (error if they differ and this is False).
-    workdir : Path
-        Run directory.
     rmse_cost : str
         Cost basis of ``mfmc_error`` and ``gamma``: ``calibration`` or ``performance``.
     lammps_cmd : str
@@ -136,6 +136,7 @@ class MFMCRunConfig:
     evals: int
     budgets: tuple[float, ...]
     forward_model: str
+    workdir: Path
     params: str = "lj"
     orthoboxy: bool = False
     protocol: str = "paper1"
@@ -147,7 +148,6 @@ class MFMCRunConfig:
     replay_from: Path | None = None
     replay_performance_from: dict[float, Path] = field(default_factory=dict)
     replay_use_oms_allocation: bool = False
-    workdir: Path = Path("./mfmc_run")
     rmse_cost: str = "calibration"
     lammps_cmd: str = "mpirun -np {ncpu} lmp -i {input}"
     msdiff_cmd: str = "msdiff"
