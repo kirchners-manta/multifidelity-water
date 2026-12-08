@@ -204,7 +204,7 @@ def test_dirty_tree_warns(
 ) -> None:
     wd = tmp_path / "run"
     markov_chain_eval(make_args(wd))
-    monkeypatch.setattr(run_manager, "_git_dirty", lambda: True)
+    monkeypatch.setattr(run_manager, "git_dirty", lambda: True)
     capsys.readouterr()
     run_manager.prepare_run(make_args(wd, "-o", "other.hdf5"))
     assert "Warning: the package source has uncommitted changes" in (

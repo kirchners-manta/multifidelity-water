@@ -95,7 +95,7 @@ def read_evaluation(
     if not path.exists():
         raise FileNotFoundError(f"No result for N={n_molecules}, seeds={seeds}: {path}")
     key = forward.make_key(n_molecules, theta, seeds)
-    d = CachedForwardModel._read_result(
+    d = CachedForwardModel.read_result(
         path, key, getattr(forward.model, "orthoboxy", None)
     )
     with open(path, encoding="utf-8") as f:

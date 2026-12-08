@@ -252,7 +252,7 @@ class CachedForwardModel:
         Raises
         ------
         ValueError
-            If the stored result is inconsistent (see :meth:`_read_result`).
+            If the stored result is inconsistent (see :meth:`read_result`).
         """
         if key in self._memo:
             self.n_hits += 1
@@ -260,18 +260,23 @@ class CachedForwardModel:
         result_file = self.cache_dir / f"N{key[0]}" / key_hash(key) / "result.json"
         if not result_file.exists():
             return None
-        d = self._read_result(result_file, key, getattr(self.model, "orthoboxy", None))
+        d = self.read_result(result_file, key, getattr(self.model, "orthoboxy", None))
         self._memo[key] = d
         self.n_hits += 1
         return d
 
     @staticmethod
-    def _read_result(
+    def read_result(
         path: Path,
         key: EvaluationKey,
         orthoboxy: bool | None = None,
     ) -> float:
         """Read and validate a stored result.
+
+        The cache uses this function for every value it returns from disk.
+        ``mfmc-run`` calls it as well when it reads stored evaluations
+        (``algo_mfmc_run.results.read_evaluation``), so that the same checks
+        apply to both.
 
         Parameters
         ----------
