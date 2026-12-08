@@ -335,3 +335,46 @@ def test_mfmc_jobscript_errors(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
             ["-a", "mfmc-jobscript", "--forward-model", "dummy", "--cluster", "marvin"]
         )
     assert not list(tmp_path.glob("run-mfmc-*.sh"))
+
+
+def mfmc_jobscript_argv(run: Path, *extra: str) -> list[str]:
+    """Command line of ``mfmc-jobscript`` for the Marvin profile."""
+    return ["-a", "mfmc-jobscript", "-c", str(run), "--cluster", "marvin", *extra]
+
+
+def test_mfmc_jobscript_forward_model_only_on_helper_command_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The job would exit 2 for the missing forward model, so no script is written."""
+    monkeypatch.chdir(tmp_path)
+    run = write_toml(tmp_path)
+    run.write_text(run.read_text().replace('forward_model = "md"\n', ""))
+    with pytest.raises(ValueError, match="needs --forward-model"):
+        console_entry_point(mfmc_jobscript_argv(run, "--forward-model", "dummy"))
+    assert not list(tmp_path.glob("run-mfmc-*.sh"))
+
+
+def test_mfmc_jobscript_algorithm_key_naming_the_helper(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``algorithm = "mfmc-jobscript"`` in the run TOML contradicts ``-a mfmc-run``."""
+    monkeypatch.chdir(tmp_path)
+    run = write_toml(tmp_path)
+    run.write_text(run.read_text() + 'algorithm = "mfmc-jobscript"\n')
+    with pytest.raises(ValueError, match="contradicts"):
+        console_entry_point(mfmc_jobscript_argv(run))
+    assert not list(tmp_path.glob("run-mfmc-*.sh"))
+
+
+def test_mfmc_jobscript_run_option_only_on_helper_command_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run option that is not in the run TOML would not reach the job."""
+    monkeypatch.chdir(tmp_path)
+    run = write_toml(tmp_path)
+    run.write_text(
+        "\n".join(l for l in run.read_text().splitlines() if "workdir" not in l)
+    )
+    with pytest.raises(ValueError, match="--workdir.*Put them into run.toml"):
+        console_entry_point(mfmc_jobscript_argv(run, "--workdir", "cliwd"))
+    assert not list(tmp_path.glob("run-mfmc-*.sh"))

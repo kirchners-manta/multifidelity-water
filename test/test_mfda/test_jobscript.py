@@ -371,3 +371,48 @@ def test_cmd_multi_node_is_validated(in_tmp: Path) -> None:
     # the key is optional
     cluster.write_text(PROFILE.format(cores=96, multi=""))
     assert load_profile(cluster_file=cluster).lammps_cmd_multi_node == ""
+
+
+# ------------------------------------------------ the job command line is checked
+
+
+def without_forward_model(run: Path) -> None:
+    """Remove ``forward_model`` from the run TOML."""
+    run.write_text(run.read_text().replace('forward_model = "md"\n', ""))
+
+
+def test_forward_model_only_on_helper_command_line_is_refused(in_tmp: Path) -> None:
+    """The job would exit 2 for the missing forward model, so no script is written."""
+    run, cluster = write_inputs(in_tmp)
+    without_forward_model(run)
+    with pytest.raises(ValueError, match="needs --forward-model"):
+        mfda_jobscript(parse(run, cluster, "--forward-model", "dummy"))
+    assert not (in_tmp / "run-mfda-testcluster.sh").exists()
+
+
+def test_algorithm_key_naming_the_helper_is_refused(in_tmp: Path) -> None:
+    """``algorithm = "mfda-jobscript"`` in the run TOML contradicts ``-a markov-chain``."""
+    run, cluster = write_inputs(in_tmp, extra_run='algorithm = "mfda-jobscript"\n')
+    with pytest.raises(ValueError, match="contradicts"):
+        mfda_jobscript(parse(run, cluster))
+    assert not (in_tmp / "run-mfda-testcluster.sh").exists()
+
+
+@pytest.mark.parametrize(
+    "option", [("--workdir", "cliwd"), ("--chains", "5"), ("--molecules", "64", "32")]
+)
+def test_run_option_only_on_helper_command_line_is_refused(
+    in_tmp: Path, option: tuple[str, ...]
+) -> None:
+    """A run option that is not in the run TOML would not reach the job."""
+    run, cluster = write_inputs(in_tmp)
+    run.write_text(
+        "\n".join(
+            line
+            for line in run.read_text().splitlines()
+            if not line.startswith(option[0][2:].replace("-", "_"))
+        )
+    )
+    with pytest.raises(ValueError, match=f"{option[0]}.*Put them into run.toml"):
+        mfda_jobscript(parse(run, cluster, *option))
+    assert not (in_tmp / "run-mfda-testcluster.sh").exists()
