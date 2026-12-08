@@ -642,7 +642,9 @@ ncpu_override = {1024 = 6, 512 = 4, 256 = 2, 128 = 2, 64 = 1, 32 = 1}
 ## Notes
 The generation of input files for LAMMPS involves external software, namely [fftool](https://github.com/paduagroup/fftool) and [packmol](https://m3g.github.io/packmol/).
 After completion of the MD simulation, the diffusion coefficient of water is calculated externally, using [TRAVIS](http://www.travis-analyzer.de/) and [msdiff](https://github.com/kirchners-manta/msdiff).
-For the sake of simplicity, the execution of these programs is not included in the code.
+Which of these programs the code runs itself depends on the algorithm.
+In the step-by-step procedure of paper I, `chemmodel-prep` runs fftool and packmol, whereas the user runs LAMMPS, TRAVIS and msdiff, and `chemmodel-post` then reads the output files of LAMMPS and msdiff.
+In contrast, `markov-chain` and `mfda-smoke` with `--forward-model md`, and `mfmc-run` with `forward_model = "md"`, run fftool, packmol, LAMMPS, TRAVIS and msdiff themselves, so all five programs must be installed.
 
 
 ## Reference
