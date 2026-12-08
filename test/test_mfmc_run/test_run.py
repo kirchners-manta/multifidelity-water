@@ -593,3 +593,34 @@ def test_protocol_paper1_exact_and_msdiff_cmd_in_manifest(tmp_path: Path) -> Non
     assert manifest["msdiff_version"].startswith("unknown (")
     # another msdiff command is accepted on restart (stored only)
     assert console_entry_point(argv(wd, *base, "--msdiff-cmd", "/other/msdiff")) == 0
+
+
+@pytest.mark.parametrize(
+    ("budget", "oms_dir", "warns"),
+    [("1e5", "oms_1e6", True), ("1e6", "oms_1e5", False)],
+)
+def test_replayed_allocation_over_budget_warns(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    budget: str,
+    oms_dir: str,
+    warns: bool,
+) -> None:
+    """A replayed allocation that costs more than the budget gives a warning."""
+    oms = FIXTURES / oms_dir / "m6_e10_c_lj_oms.hdf5"
+    console_entry_point(
+        paper_argv(
+            tmp_path / "run",
+            "--calibration-from",
+            str(CAL),
+            "--budgets",
+            budget,
+            "--replay-performance-from",
+            f"{budget}={oms}",
+            "--replay-use-oms-allocation",
+        )
+    )
+    out = capsys.readouterr().out
+    assert ("the replayed allocation costs" in out) is warns
+    if warns:
+        assert "unspent = -" in out

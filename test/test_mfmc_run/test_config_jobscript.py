@@ -378,3 +378,30 @@ def test_mfmc_jobscript_run_option_only_on_helper_command_line(
     with pytest.raises(ValueError, match="--workdir.*Put them into run.toml"):
         console_entry_point(mfmc_jobscript_argv(run, "--workdir", "cliwd"))
     assert not list(tmp_path.glob("run-mfmc-*.sh"))
+
+
+def test_mfmc_jobscript_lammps_cmd_only_on_helper_command_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The job passes the profile's command, so the helper option would be ignored."""
+    monkeypatch.chdir(tmp_path)
+    run = write_toml(tmp_path)
+    with pytest.raises(ValueError, match="--lammps-cmd.*Put them into run.toml"):
+        console_entry_point(
+            mfmc_jobscript_argv(run, "--lammps-cmd", "mine {ncpu} {input}")
+        )
+    assert not list(tmp_path.glob("run-mfmc-*.sh"))
+
+
+def test_mfmc_jobscript_lammps_cmd_on_command_line_and_in_run_toml(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The run TOML wins over the helper command line without an error."""
+    monkeypatch.chdir(tmp_path)
+    run = write_toml(tmp_path)
+    run.write_text(run.read_text() + 'lammps_cmd = "mine {ncpu} {input}"\n')
+    console_entry_point(
+        mfmc_jobscript_argv(run, "--lammps-cmd", "other {ncpu} {input}")
+    )
+    (script,) = tmp_path.glob("run-mfmc-*.sh")
+    assert "    --lammps-cmd" not in script.read_text()

@@ -425,6 +425,9 @@ def archive_config(workdir: Path, config: str | Path | None) -> None:
 def prepare_run(args: argparse.Namespace) -> tuple[Path, dict[str, Any], bool]:
     """Validate arguments, create the run directory and the manifest.
 
+    Several jobs may start at the same time: the first to write the manifest wins,
+    the others read it and continue as a restart with its seed and corrections.
+
     Parameters
     ----------
     args : argparse.Namespace
@@ -460,29 +463,35 @@ def prepare_run(args: argparse.Namespace) -> tuple[Path, dict[str, Any], bool]:
             "overwrite. Use a new --workdir or -o."
         )
 
-    if manifest.exists():
-        with open(manifest, encoding="utf-8") as f:
-            stored = json.load(f)
-        # a restart without --seed continues with the seed of the first start
-        seed = args.seed if args.seed is not None else stored["seed"]
-        settings = build_settings(args, seed)
-        check_manifest(stored, settings)
-        # the stored C_l, not the recomputed ones, so that the replay of the chain
-        # uses exactly the numbers of the first start
-        settings["fs_corrections"] = stored["fs_corrections"]
-        archive_config(workdir, args.config)
-        return workdir, settings, True
+    for _ in range(2):
+        if manifest.exists():
+            with open(manifest, encoding="utf-8") as f:
+                stored = json.load(f)
+            # a restart without --seed continues with the seed of the first start
+            seed = args.seed if args.seed is not None else stored["seed"]
+            settings = build_settings(args, seed)
+            check_manifest(stored, settings)
+            # the stored C_l, not the recomputed ones, so that the replay of the
+            # chain uses exactly the numbers of the first start
+            settings["fs_corrections"] = stored["fs_corrections"]
+            archive_config(workdir, args.config)
+            return workdir, settings, True
 
-    seed = (
-        int(args.seed)
-        if args.seed is not None
-        else int(np.random.SeedSequence().entropy)
-    )
-    settings = build_settings(args, seed)
-    workdir.mkdir(parents=True, exist_ok=True)
-    write_manifest(manifest, settings)
-    archive_config(workdir, args.config)
-    return workdir, settings, False
+        seed = (
+            int(args.seed)
+            if args.seed is not None
+            else int(np.random.SeedSequence().entropy)
+        )
+        settings = build_settings(args, seed)
+        # created only now, so that invalid settings leave nothing on disk
+        workdir.mkdir(parents=True, exist_ok=True)
+        try:
+            write_manifest(manifest, settings)
+        except FileExistsError:
+            continue  # another job was faster: continue as a restart from its manifest
+        archive_config(workdir, args.config)
+        return workdir, settings, False
+    raise RuntimeError(f"Cannot create or read {manifest}.")  # pragma: no cover
 
 
 def _summary_path(workdir: Path, output: str) -> Path:

@@ -416,3 +416,23 @@ def test_run_option_only_on_helper_command_line_is_refused(
     with pytest.raises(ValueError, match=f"{option[0]}.*Put them into run.toml"):
         mfda_jobscript(parse(run, cluster, *option))
     assert not (in_tmp / "run-mfda-testcluster.sh").exists()
+
+
+def test_lammps_cmd_only_on_helper_command_line_is_refused(in_tmp: Path) -> None:
+    """The job passes the profile's command, so the helper option would be ignored."""
+    run, cluster = write_inputs(in_tmp)
+    with pytest.raises(ValueError, match="--lammps-cmd.*Put them into run.toml"):
+        mfda_jobscript(parse(run, cluster, "--lammps-cmd", "mine {ncpu} {input}"))
+    assert not (in_tmp / "run-mfda-testcluster.sh").exists()
+
+
+def test_lammps_cmd_on_command_line_and_in_run_toml_is_not_an_error(
+    in_tmp: Path,
+) -> None:
+    """The run TOML wins over the helper command line without an error."""
+    run, cluster = write_inputs(
+        in_tmp, extra_run='lammps_cmd = "mine {ncpu} {input}"\n'
+    )
+    mfda_jobscript(parse(run, cluster, "--lammps-cmd", "other {ncpu} {input}"))
+    text = (in_tmp / "run-mfda-testcluster.sh").read_text()
+    assert "    --lammps-cmd" not in text

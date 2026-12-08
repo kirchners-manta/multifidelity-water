@@ -38,7 +38,7 @@ def write_config(tmp_path: Path, text: str) -> str:
 
 def test_no_config() -> None:
     """Without a configuration file the parser behaves as before"""
-    args = parse_args(p, ["--models", "3"])
+    args = parse_args(p, ["-a", "build", "--models", "3"])
     assert args.n_models == 3
     assert args.config is None
 
@@ -70,7 +70,9 @@ def test_config_values(tmp_path: Path) -> None:
 def test_config_overrides_command_line(tmp_path: Path) -> None:
     """Options of the file win over the command line"""
     cfg = write_config(tmp_path, "models = 4\nmolecules = [8, 4]\n")
-    args = parse_args(p, ["--models", "2", "--molecules", "5", "4", "3", "-c", cfg])
+    args = parse_args(
+        p, ["-a", "build", "--models", "2", "--molecules", "5", "4", "3", "-c", cfg]
+    )
     assert args.n_models == 4
     assert args.n_molecules == [8, 4]
 
@@ -78,8 +80,8 @@ def test_config_overrides_command_line(tmp_path: Path) -> None:
 def test_config_false_flag_is_ignored(tmp_path: Path) -> None:
     """A false flag does not switch off a flag given on the command line"""
     cfg = write_config(tmp_path, "orthoboxy = false\n")
-    assert parse_args(p, ["-z", "-c", cfg]).orthoboxy is True
-    assert parse_args(p, ["-c", cfg]).orthoboxy is False
+    assert parse_args(p, ["-a", "build", "-z", "-c", cfg]).orthoboxy is True
+    assert parse_args(p, ["-a", "build", "-c", cfg]).orthoboxy is False
 
 
 @pytest.mark.parametrize(
@@ -122,9 +124,9 @@ def test_config_to_argv() -> None:
 
 def test_print_level(tmp_path: Path) -> None:
     """print_level defaults to 0, is read from the TOML file and validated"""
-    assert parse_args(p, []).print_level == 0
+    assert parse_args(p, ["-a", "build"]).print_level == 0
     cfg = write_config(tmp_path, "print_level = 1\n")
-    assert parse_args(p, ["-c", cfg]).print_level == 1
+    assert parse_args(p, ["-a", "build", "-c", cfg]).print_level == 1
     with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
         with pytest.raises(SystemExit):
-            parse_args(p, ["--print-level", "2"])
+            parse_args(p, ["-a", "build", "--print-level", "2"])

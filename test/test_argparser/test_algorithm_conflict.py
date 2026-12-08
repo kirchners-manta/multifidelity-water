@@ -125,3 +125,26 @@ def test_accident_jobscript_with_markov_chain_toml(tmp_path: Path) -> None:
     cfg = write_toml(tmp_path, "markov-chain")
     args = parse_args(p, ["-a", "mfda-jobscript", "--cluster", "marvin", "-c", cfg])
     assert args.algorithm == "mfda-jobscript"
+
+
+def test_no_algorithm_is_an_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Neither ``-a`` nor an ``algorithm`` key is a normal argparse error."""
+    config = tmp_path / "run.toml"
+    config.write_text("molecules = [100]\n")
+    for argv in ([], ["-c", str(config)]):
+        with pytest.raises(SystemExit) as exc:
+            parse_args(parser(), argv)
+        assert exc.value.code == 2
+        assert "give -a or the 'algorithm' key" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("flag", ["--help", "--version"])
+def test_help_and_version_need_no_algorithm(
+    flag: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``--help`` and ``--version`` exit with 0 before the algorithm is checked."""
+    with pytest.raises(SystemExit) as exc:
+        parse_args(parser(), [flag])
+    assert exc.value.code == 0

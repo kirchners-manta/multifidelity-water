@@ -396,6 +396,7 @@ def resolve_run_defaults(
 ) -> argparse.Namespace:
     """Resolve the options of a run that depend on the algorithm.
 
+    The algorithm must be given with ``-a`` or the ``algorithm`` key.
     ``--forward-model`` is required by the algorithms of `FORWARD_MODEL_ALGORITHMS`.
     ``--workdir`` defaults to `WORKDIR_DEFAULTS` or `DEFAULT_WORKDIR`. Both are
     resolved here, after the TOML file is merged, so that the manifest stores the
@@ -416,9 +417,11 @@ def resolve_run_defaults(
     Raises
     ------
     SystemExit
-        If the algorithm needs ``--forward-model`` and it is neither on the command
-        line nor in the configuration file.
+        If no algorithm is given, or the algorithm needs ``--forward-model`` and it
+        is neither on the command line nor in the configuration file.
     """
+    if args.algorithm is None:
+        p.error("no algorithm: give -a or the 'algorithm' key in the run TOML.")
     if args.algorithm in FORWARD_MODEL_ALGORITHMS and args.forward_model is None:
         p.error(
             f"'{args.algorithm}' needs --forward-model {{{','.join(FORWARD_MODELS)}}} "
@@ -893,7 +896,7 @@ def parse_args(
         If the command line or the configuration file is invalid, or ``-a`` and
         the ``algorithm`` key name different algorithms (and ``-a`` is not a
         helper of the one in the file), or ``--forward-model`` is missing where
-        the algorithm needs it.
+        the algorithm needs it, or no algorithm is given.
     """
     args_list = list(sys.argv[1:] if argv is None else argv)
     args = p.parse_args(args_list)
