@@ -223,7 +223,15 @@ def test_run_toml_lammps_cmd_wins(in_tmp: Path) -> None:
 def test_requires_run_toml(in_tmp: Path) -> None:
     _, cluster = write_inputs(in_tmp)
     args = parse_args(
-        parser(), ["-a", "mfda-jobscript", "--cluster-file", str(cluster)]
+        parser(),
+        [
+            "-a",
+            "mfda-jobscript",
+            "--forward-model",
+            "dummy",
+            "--cluster-file",
+            str(cluster),
+        ],
     )
     with pytest.raises(ValueError, match="-c"):
         mfda_jobscript(args)

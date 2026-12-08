@@ -372,12 +372,15 @@ HELPER_ALGORITHMS: dict[str, str] = {
 #: Choices of ``--forward-model``.
 FORWARD_MODELS: list[str] = ["dummy", "md"]
 
-#: Algorithms that read ``--forward-model``. It has no default, because a forgotten
+#: Algorithms that run a forward model or prepare such a run (``mfda-jobscript`` checks
+#: the settings of a ``markov-chain`` run before it writes the job script).
+#: ``--forward-model`` has no default, because a forgotten
 #: option would silently run the stand-in and produce numbers that look like results.
 FORWARD_MODEL_ALGORITHMS: tuple[str, ...] = (
     "markov-chain",
     "mfmc-run",
     "mfda-smoke",
+    "mfda-jobscript",
     "mfmc-jobscript",
 )
 
@@ -645,7 +648,7 @@ def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
         dest="forward_model",
         choices=FORWARD_MODELS,
         default=None,
-        help="R|Forward model: 'dummy' (cheap stand-in for tests, not a result) or 'md' (LAMMPS + TRAVIS + msdiff). Required by 'markov-chain', 'mfmc-run', 'mfda-smoke' and 'mfmc-jobscript', no default.",
+        help="R|Forward model: 'dummy' (cheap stand-in for tests, not a result) or 'md' (LAMMPS + TRAVIS + msdiff). Required by 'markov-chain', 'mfmc-run', 'mfda-smoke', 'mfda-jobscript' and 'mfmc-jobscript', no default.",
     )
     p.add_argument(
         "--workdir",

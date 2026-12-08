@@ -15,7 +15,13 @@ from mfwater.argparser import parse_args
 p = parser()
 
 #: algorithms that read ``args.forward_model``
-NEED_FORWARD_MODEL = ["markov-chain", "mfmc-run", "mfda-smoke", "mfmc-jobscript"]
+NEED_FORWARD_MODEL = [
+    "markov-chain",
+    "mfmc-run",
+    "mfda-smoke",
+    "mfda-jobscript",
+    "mfmc-jobscript",
+]
 #: algorithms that never read it
 NO_FORWARD_MODEL = [
     "build",
@@ -26,7 +32,6 @@ NO_FORWARD_MODEL = [
     "eval-estimator",
     "mfmc",
     "mfda-ncpu",
-    "mfda-jobscript",
 ]
 
 
