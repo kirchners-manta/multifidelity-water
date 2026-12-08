@@ -1,6 +1,7 @@
 """Public command line parser utilities of MFWater."""
 
 from .argparser import (
+    HELPER_ALGORITHMS,
     action_in_range,
     action_not_less_than,
     action_not_more_than,

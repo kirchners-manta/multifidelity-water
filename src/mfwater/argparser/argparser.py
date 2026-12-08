@@ -359,6 +359,17 @@ class Formatter(argparse.HelpFormatter):  # pragma: no cover
         return argparse.HelpFormatter._split_lines(self, text, width)
 
 
+#: Helper algorithms that may be named with ``-a`` together with the run TOML of the
+#: run they belong to, whose ``algorithm`` key names the run algorithm (value). The
+#: helper then runs instead of the run. ``mfda-smoke`` is not listed: it writes into
+#: ``<workdir>/smoke`` of the run directory, which the run TOML defines.
+HELPER_ALGORITHMS: dict[str, str] = {
+    "mfda-jobscript": "markov-chain",
+    "mfda-ncpu": "markov-chain",
+    "mfmc-jobscript": "mfmc-run",
+}
+
+
 def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
     """Create the MFWater command line parser.
 
@@ -422,7 +433,7 @@ def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
         dest="config",
         metavar="CONFIG_FILE",
         default=None,
-        help="R|Configuration file in TOML format. Its keys are the option names (e.g. 'molecules = [1000, 500, 100]', 'orthoboxy = true'). Options in the file override those on the command line.",
+        help="R|Configuration file in TOML format. Its keys are the option names (e.g. 'molecules = [1000, 500, 100]', 'orthoboxy = true'). Options in the file override those on the command line, except that '-a' must not contradict the 'algorithm' key (see README).",
     )
     p.add_argument(
         "-i",
@@ -797,6 +808,10 @@ def parse_args(
     The configuration file is read after the first pass over the command line.
     Its options are appended to the command line and parsed again, so they
     override the options given on the command line (as in the AIMD setup tool).
+    The algorithm is the exception: ``-a`` and the ``algorithm`` key must agree,
+    because a silent override could start a run instead of the command meant.
+    A helper of `HELPER_ALGORITHMS` given with ``-a`` is accepted together with
+    the TOML of its run and then runs.
 
     Parameters
     ----------
@@ -813,7 +828,9 @@ def parse_args(
     Raises
     ------
     SystemExit
-        If the command line or the configuration file is invalid.
+        If the command line or the configuration file is invalid, or ``-a`` and
+        the ``algorithm`` key name different algorithms (and ``-a`` is not a
+        helper of the one in the file).
     """
     args_list = list(sys.argv[1:] if argv is None else argv)
     args = p.parse_args(args_list)
@@ -826,4 +843,16 @@ def parse_args(
     except tomllib.TOMLDecodeError as exc:
         p.error(f"cannot parse configuration file '{args.config}': {exc}")
 
-    return p.parse_args(args_list + config_to_argv(p, options))
+    merged = p.parse_args(args_list + config_to_argv(p, options))
+    # args.algorithm is None unless -a was given, because the default is None
+    if args.algorithm is not None and merged.algorithm != args.algorithm:
+        if HELPER_ALGORITHMS.get(args.algorithm) != merged.algorithm:
+            p.error(
+                f"'-a {args.algorithm}' contradicts algorithm = '{merged.algorithm}' "
+                f"in '{args.config}'. Remove one of them or make them equal. "
+                "Only a helper may be combined with the TOML of its run: "
+                + ", ".join(f"{h} with {r}" for h, r in HELPER_ALGORITHMS.items())
+                + "."
+            )
+        merged.algorithm = args.algorithm
+    return merged
