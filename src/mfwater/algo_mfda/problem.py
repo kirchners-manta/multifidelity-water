@@ -1,12 +1,13 @@
 """Problem data of the calibration: reference values, prior and parameter subsets.
 
-Engine side (data). The SI lists the quantities that are fixed for a given
-calibration and therefore not passed between the algorithms. The numbers among
-them that do not depend on the command line are collected here, so that the
-sampler (:mod:`.engine`) and the code that builds its configuration
-(:mod:`.arguments`) read them from one place. The values themselves are
-defined in :mod:`mfwater.argparser.constants`, which the paper-I part of the
-package uses as well.
+Problem data: mathematical input of the engine, not part of the sampler. The
+SI lists the quantities that are fixed for a given calibration and therefore
+not passed between the algorithms. The numbers among them that do not depend
+on the command line are collected here, so that the sampler (:mod:`.engine`)
+and the code that builds its configuration (:mod:`.arguments`) read them from
+one place. The values themselves are defined in
+:mod:`mfwater.argparser.constants`, which the paper-I part of the package uses
+as well.
 """
 
 from __future__ import annotations
@@ -20,7 +21,9 @@ from ..argparser import constants
 #: The ``alpha = 24`` experimental reference values ``D^exp_h`` of the
 #: self-diffusion coefficient of water at 25 degC in 1e-9 m^2/s. The likelihood
 #: uses their mean ``Dbar_exp`` and their standard deviation ``sigma_exp``
-#: (see :func:`.engine.log_likelihood`).
+#: (see :func:`.engine.log_likelihood`). This is the array object of
+#: ``constants.TARGET_DIFFUSION_COEFFICIENT`` itself, not a copy, and it is
+#: writable.
 REFERENCE_DIFFUSION_COEFFICIENTS: Final[np.ndarray] = (
     constants.TARGET_DIFFUSION_COEFFICIENT
 )
@@ -42,7 +45,8 @@ PRIOR_WIDTHS: Final[np.ndarray] = np.array(
     ]
 )
 
-# shared module-level arrays: read-only, so that no caller can change the prior
+# the two prior arrays are shared by all callers; they are made read-only so
+# that no caller can change the prior (the reference values above are not)
 PRIOR_MEANS.setflags(write=False)
 PRIOR_WIDTHS.setflags(write=False)
 

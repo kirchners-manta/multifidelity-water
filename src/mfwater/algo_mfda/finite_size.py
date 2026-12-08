@@ -1,21 +1,30 @@
 """Finite-size correction of the self-diffusion coefficient (Yeh and Hummer).
 
-Engine side (problem data). This module computes the corrections ``C_l`` of the
-SI. The sampler (:mod:`.engine`) does not call it: the corrections are computed
-once per run and enter the sampler as numbers in
+Problem data: mathematical input of the engine, not part of the sampler. This
+module computes the corrections ``C_k`` (``C_l`` in the SI). The sampler
+(:mod:`.engine`) does not call it: the corrections are computed once per run
+and enter the sampler as numbers in
 :attr:`~.engine.MFDAConfig.fs_corrections`.
 
-The diffusion coefficient from a periodic box of side ``L`` underestimates the
-infinite-system value by ``C = xi k_B T / (6 pi eta L)`` (Yeh and Hummer,
-J. Phys. Chem. B 108, 15873 (2004)). The MFDA likelihood adds ``C_k`` to the
-simulated ``D`` of level ``k`` (see :func:`~.engine.log_likelihood`).
+The formula is mathematics. The diffusion coefficient from a periodic box of
+side ``L`` underestimates the infinite-system value by
+``C = xi k_B T / (6 pi eta L)`` (Yeh and Hummer, J. Phys. Chem. B 108, 15873
+(2004)). The MFDA likelihood adds ``C_k`` to the simulated ``D`` of level ``k``
+(see :func:`~.engine.log_likelihood`).
 
-Temperature and viscosity are the constant values of the msdiff call of paper I
-(:data:`mfwater.md.pipeline.PAPER_I_MSDIFF_ARGS`), so ``C_k`` depends on the
-molecule number but not on the force field parameters. The box length is taken
-from the function that also builds the simulation box
-(:func:`mfwater.md.system.calc_box_size`). These two imports are the only links
-of this module to the MD code.
+The module is not free of technical links, for three reasons:
+
+* The temperature ``T = 298.15 K`` and the viscosity ``eta = 0.89e-3 Pa s``
+  are not defined here. They are read by position from the argument tuple of
+  the msdiff call of paper I, ``("--hummer", "298.15", "0.89e-3", "0.0")``
+  (:data:`mfwater.md.pipeline.PAPER_I_MSDIFF_ARGS`, entries 1 and 2), so that
+  the correction and the MD analysis use the same two values. Both are
+  constants, so ``C_k`` depends on the molecule number but not on the force
+  field parameters.
+* The box length ``L`` is taken from the function that also builds the
+  simulation box (:func:`mfwater.md.system.calc_box_size`).
+* :func:`resolve_fs_corrections` resolves the name given with the
+  command-line option ``--fs-correction``.
 """
 
 from __future__ import annotations

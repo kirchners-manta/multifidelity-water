@@ -31,9 +31,16 @@ def write_results(
 ) -> None:
     """Write a chain result to a new HDF5 file.
 
-    Datasets: ``samples_level{i}`` (``X_i``, shape ``(K_i, 3)``) for every
-    level, ``proposals_level{i}`` (``X'_i``) for every level except the
+    Datasets: ``samples_level{k}`` (``X_k``, shape ``(K_k, 3)``) for every
+    level ``k``, ``proposals_level{k}`` (``X'_k``) for every level except the
     coarsest, ``estimator`` and ``contributions`` (one row per level).
+
+    Only ``samples_level1`` is a chain that targets a posterior, the one of
+    level 1. The rows of the levels ``k >= 2`` consist of subchains that
+    restart from the current sample of the finer level, so in general they are
+    not samples of the posterior of level ``k``, and the rows of
+    ``contributions`` are not corrections between two levels. Only their sum,
+    ``estimator``, has a meaning (see :class:`.engine.ChainResult`).
 
     Attributes ``n_burnin`` (``B``), ``chain_length`` (``M_1``, fine-level steps
     kept) and ``n_steps_total`` (``B + M_1``, fine-level steps run) record the

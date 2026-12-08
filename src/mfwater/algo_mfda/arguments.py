@@ -8,8 +8,10 @@ the argument namespace, :func:`make_config` from plain values.
 The rules a configuration must obey (number of levels, lengths, signs) are
 checked in :class:`~.engine.MFDAConfig`. Only what depends on how an option is
 written on the command line is handled here: a single value that stands for
-all levels, a missing required option, and the name of a correction method or
-of a parameter subset.
+all levels, a missing required option, a number of likelihood widths or
+replicas that differs from the number of levels, and the name of a parameter
+subset (``--params``). The name of the correction method
+(``--fs-correction``) is resolved in :func:`.finite_size.resolve_fs_corrections`.
 """
 
 from __future__ import annotations
@@ -193,9 +195,10 @@ def build_config(args: argparse.Namespace) -> MFDAConfig:
     Raises
     ------
     ValueError
-        If ``--molecules`` is missing, the number of likelihood widths or
-        replicas differs from the number of levels, or :class:`MFDAConfig`
-        rejects the settings.
+        If ``--molecules``, ``--likelihood-widths`` or ``--fs-correction`` is
+        missing, the number of likelihood widths or replicas differs from the
+        number of levels, the correction method or the value of ``--params``
+        is unknown, or :class:`MFDAConfig` rejects the settings.
     """
     molecules = as_int_list(args.n_molecules)
     if not molecules:

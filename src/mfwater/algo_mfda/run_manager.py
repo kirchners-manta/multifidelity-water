@@ -7,14 +7,19 @@ place, :func:`_run_one_chain`, as ``run_chain(config, forward, rng, seed)``
 
 What :func:`markov_chain_eval` does, in order:
 
-1. :func:`prepare_run` checks the arguments, creates the run directory and
-   writes the manifest, or compares the arguments with the manifest of an
-   existing run directory (restart).
-2. :func:`run_chains` starts one process per unfinished chain. Each process
-   (:func:`_run_one_chain`) builds the configuration, the forward model with
-   its cache and the random number generator ``default_rng([seed, chain])``,
-   runs the sampler and writes ``chain_{c:03d}.hdf5``.
-3. The summary file is written from the estimators of all chains.
+1. :func:`prepare_run` checks the arguments and refuses a run whose summary
+   file exists. Then it creates the run directory and writes the manifest, or
+   compares the arguments with the manifest of an existing run directory
+   (restart). In both cases it keeps a copy of the configuration file given
+   with ``-c`` in the run directory.
+2. :func:`run_chains` runs the unfinished chains at the same time, each in its
+   own process. If only one chain is left to run, it runs in the calling
+   process. For each chain, :func:`_run_one_chain` builds the configuration,
+   the forward model with its cache and the random number generator
+   ``default_rng([seed, chain])``, runs the sampler and writes
+   ``chain_{c:03d}.hdf5``.
+3. The summary file is written from the estimators of all chains: their mean,
+   which is the estimator of the run, and their standard deviation.
 
 Run directory layout (``--workdir``)::
 
@@ -200,8 +205,10 @@ def build_settings(args: argparse.Namespace, seed: int) -> dict[str, Any]:
     Raises
     ------
     ValueError
-        If ``--likelihood-widths``, ``--fs-correction`` or ``--replicas`` are
-        missing or have the wrong number of values.
+        If ``--likelihood-widths`` or ``--fs-correction`` is missing, the
+        number of likelihood widths or of replicas differs from the number of
+        levels, or the name of the correction method is unknown. A missing
+        ``--replicas`` is no error: it stands for one replica on every level.
     """
     molecules = as_int_list(args.n_molecules)
     # resolved C_k are stored too: replay depends on the numbers, not only on the name
@@ -235,8 +242,10 @@ def build_settings(args: argparse.Namespace, seed: int) -> dict[str, Any]:
 def config_from_settings(settings: dict[str, Any]) -> MFDAConfig:
     """Build the algorithm settings from the manifest settings.
 
-    The chain processes use this function, so the sampler runs with exactly
-    the values that are stored in the manifest.
+    Every chain uses this function, so the sampler runs with the settings
+    that were compared with the manifest. On a restart these are the settings
+    of the current command line; ``print_level``, which is not compared, may
+    differ from the manifest.
 
     Parameters
     ----------

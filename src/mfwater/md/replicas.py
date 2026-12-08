@@ -68,14 +68,7 @@ class ReplicatedForwardModel:
     ) -> None:
         """Create one cached forward model (lane) per replica index.
 
-        Parameters
-        ----------
-        make_model : Callable[[], ForwardModel]
-            Creates one uncached forward model; called once per lane.
-        cache_dir : str | Path
-            Root directory of the cache, shared by all lanes.
-        replicas : Mapping[int, int] | None, optional
-            Number of replicas per number of molecules; default one everywhere.
+        Parameters are described in the class docstring.
         """
         self.replicas = dict(replicas or {})
         n_lanes = max(self.replicas.values(), default=1)

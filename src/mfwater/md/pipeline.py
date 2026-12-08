@@ -711,7 +711,8 @@ class MDForwardModel:
     Raises
     ------
     ValueError
-        If ``protocol`` is unknown.
+        If ``protocol`` is an unknown name, or a protocol object that uses a
+        registered name with other settings.
 
     Attributes
     ----------
@@ -741,33 +742,7 @@ class MDForwardModel:
     ) -> None:
         """Store the settings; no program is run and no directory is created.
 
-        The parameters are described in the class docstring.
-
-        Parameters
-        ----------
-        work_dir_root : str | Path
-            Root directory of the evaluations.
-        orthoboxy : bool, optional
-            Use tetragonal OrthoBoXY boxes.
-        lammps_cmd : str, optional
-            Command template with ``{ncpu}`` and ``{input}``.
-        travis_template : str | Path | None, optional
-            TRAVIS input file; default: the package template for the box shape.
-        msdiff_args : Sequence[str] | None, optional
-            msdiff arguments; default: the paper-I call.
-        protocol : str | MDProtocol, optional
-            Protocol name or object.
-        require_cost : bool, optional
-            Raise if the cost cannot be read from the LAMMPS log.
-        ncpu : Callable[[int], int] | Mapping[int, int] | None, optional
-            Number of MPI ranks as a function or table of the molecule number.
-        msdiff_cmd : str, optional
-            msdiff executable.
-
-        Raises
-        ------
-        ValueError
-            If ``protocol`` is unknown.
+        Parameters and exceptions are described in the class docstring.
         """
         self.work_dir_root = Path(work_dir_root)
         self.protocol = get_protocol(protocol)

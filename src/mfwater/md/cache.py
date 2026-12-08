@@ -71,12 +71,7 @@ class CachedForwardModel:
     def __init__(self, model: ForwardModel, cache_dir: str | Path) -> None:
         """Create the cache directory and an empty memo.
 
-        Parameters
-        ----------
-        model : ForwardModel
-            The wrapped (expensive) forward model.
-        cache_dir : str | Path
-            Root directory of the cache. Created if it does not exist.
+        Parameters are described in the class docstring.
         """
         self.model = model
         self.cache_dir = Path(cache_dir)

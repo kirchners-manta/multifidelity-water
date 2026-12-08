@@ -9,7 +9,7 @@ The sampling algorithm of ``algo_mfda`` sees this package through one
 interface only:
 
 ``forward_model.py``
-    Engine side. The interface ``ForwardModel``: a callable
+    Engine. The interface ``ForwardModel``: a callable
     ``forward(N, theta) -> D`` (SI: ``ForwardModelEval``).
 
 Everything else is the technical side, which implements this callable:

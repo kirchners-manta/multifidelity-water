@@ -1,7 +1,7 @@
 """System geometry and parallel resources of one MD evaluation.
 
 Technical side, with one link to the mathematics: the box length of
-:func:`calc_box_size` is the length ``L_l`` in the finite-size correction of
+:func:`calc_box_size` is the length ``L_k`` in the finite-size correction of
 the MFDA likelihood (:mod:`mfwater.algo_mfda.finite_size`).
 
 These helpers are shared by the paper-I workflow (``algo_chemical_model``), the

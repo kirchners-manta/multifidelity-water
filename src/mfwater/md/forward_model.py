@@ -1,6 +1,6 @@
 """Interface between the sampling algorithm and the forward model.
 
-Engine side. This module is everything the multifidelity sampler
+Engine. This module is everything the multifidelity sampler
 (:mod:`mfwater.algo_mfda.engine`) knows about the forward model: a callable
 that maps a number of molecules ``N`` and a parameter vector
 ``theta = (epsilon_OO, sigma_OO, q_O)`` (kcal/mol, Angstrom, e) to the

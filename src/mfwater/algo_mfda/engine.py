@@ -1,11 +1,10 @@
 """Multifidelity delayed-acceptance MCMC (MFDA): the sampling algorithm.
 
-Engine side. This module is the mathematical core of ``markov-chain`` and
-contains nothing else: no files, no command line, no cache and no cluster
-code. It is the module to compare with the pseudocode of the SI (section
-"Algorithms of the Multifidelity Monte Carlo Framework"). The algorithm
-follows the multilevel delayed acceptance scheme (MLDA) of Lykkegaard et al.,
-arXiv:2202.03876.
+Engine. This module is the mathematical core of ``markov-chain``: the sampler
+that is to be compared with the pseudocode of the SI (section "Algorithms of
+the Multifidelity Monte Carlo Framework"). It reads and writes no files and
+starts no programs. The algorithm follows the multilevel delayed acceptance
+scheme (MLDA) of Lykkegaard et al., arXiv:2202.03876.
 
 Where the algorithms of the SI are implemented:
 
@@ -24,18 +23,46 @@ SI algorithm           Code
 
 The problem data of the SI are the proposal kernel ``Q``
 (:func:`proposal_kernel`), the prior ``pi_prior`` (:func:`log_prior`) and the
-likelihoods ``L_l`` (:func:`log_likelihood`). All settings are passed in one
+likelihoods ``L_k`` (:func:`log_likelihood`). All settings are passed in one
 object, :class:`MFDAConfig`. The samples ``X`` and the proposals ``X'`` of all
 levels are collected in :class:`ChainState`.
+
+What in this module is not mathematics
+--------------------------------------
+* The error messages of :class:`MFDAConfig` name command-line options
+  (``--molecules``, ``--mcchainlength`` and others), because the class also
+  checks the values given by the user.
+* :func:`multifidelity_markov_chain` and :func:`chemical_mh` print one line at
+  the start and at the end of every chain if ``print_level`` is 1.
+* The field ``replicas`` of :class:`MFDAConfig` is validated here but enters no
+  formula; the average over the replicas is formed by the forward model.
+* :func:`run_chain` takes the seed of the run, does not use it and only copies
+  it into :class:`ChainResult`.
+
+Mathematics that is not in this module
+--------------------------------------
+The estimator of a run with several chains is the mean of the estimators of
+the chains, and it is reported with the standard deviation between the chains
+(``ddof=1``). Both are computed where the summary file is written
+(``result_files.write_summary``) and once more for the printed output
+(``run_manager.markov_chain_eval``). They are not part of the SI pseudocode.
+The finite-size corrections ``C_k`` are computed in ``finite_size.py`` and
+enter this module as numbers.
 
 Notation
 --------
 Levels are numbered ``1..eta`` with level 1 the finest (largest number of
-molecules ``N_1``) and level ``eta`` the coarsest. Every step on a level
-``i < eta`` runs a subchain of the fixed length ``M~_{i+1}`` on level ``i + 1``,
-picks one of its states uniformly as proposal and accepts or rejects it with
-the delayed-acceptance probability. The coarsest level uses a
-Metropolis-Hastings step with a Gaussian random-walk proposal.
+molecules ``N_1``) and level ``eta`` the coarsest. The level index is written
+``k`` in this module, as in the README. The SI writes ``i`` for the level in
+the algorithms and ``l`` in the problem data, and it uses ``k`` for the
+position of the proposal in a subchain, as the code of :func:`mfda_step` does;
+the docstrings call this position the subchain index.
+
+Every step on a level ``k < eta`` runs a subchain of the fixed length
+``M~_{k+1}`` on level ``k + 1``, picks one of its states uniformly as proposal
+and accepts or rejects it with the delayed-acceptance probability. The
+coarsest level uses a Metropolis-Hastings step with a Gaussian random-walk
+proposal.
 
 Only the components of the parameter vector ``theta = (eps_OO, sigma_OO, q_O)``
 selected by the free mask are calibrated. The others stay exactly at their
@@ -56,7 +83,7 @@ All random numbers of the sampler come from the one generator ``rng`` that is
 passed through all functions. The forward model must not use it. The draws are
 made in a fixed order: the initial sample; in every step of
 :func:`chemical_mh` the proposal and then ``u``; in every step of
-:func:`mfda_step`, after the subchain has ended, the index ``k`` and then
+:func:`mfda_step`, after the subchain has ended, the subchain index and then
 ``u``.
 
 Differences from the pseudocode
@@ -107,7 +134,7 @@ class MFDAConfig:
     molecules : tuple[int, ...]
         Number of molecules ``N_1 > N_2 > ... > N_eta`` per level (level 1 = finest).
     subchain_lengths : tuple[int, ...]
-        Fixed subchain lengths ``M~_2 ... M~_eta``; entry ``i - 2`` belongs to level ``i``.
+        Fixed subchain lengths ``M~_2 ... M~_eta``; entry ``k - 2`` belongs to level ``k``.
     means : np.ndarray
         Prior means ``mu`` (also the value of all non-calibrated components), shape ``(3,)``.
     kernel_noise : np.ndarray
@@ -274,11 +301,11 @@ class MFDAConfig:
 
 @dataclass
 class ChainState:
-    """Storage of all samples ``X_i`` and proposals ``X'_i`` per level.
+    """Storage of all samples ``X_k`` and proposals ``X'_k`` per level.
 
     These are the arrays ``X`` and ``X'`` of the SI (``MarkovChain``), which
-    :func:`mfda_step` and :func:`chemical_mh` extend in place. Index ``i - 1``
-    belongs to level ``i``. The proposal list of the coarsest level stays empty
+    :func:`mfda_step` and :func:`chemical_mh` extend in place. Index ``k - 1``
+    belongs to level ``k``. The proposal list of the coarsest level stays empty
     (no coarser level exists). The initial sample of a chain or subchain is not
     stored.
 
@@ -287,7 +314,7 @@ class ChainState:
     samples : list[list[np.ndarray]]
         Chain samples per level.
     proposals : list[list[np.ndarray]]
-        Proposals per level (one per sample for levels ``i < eta``).
+        Proposals per level (one per sample for levels ``k < eta``).
     """
 
     samples: list[list[np.ndarray]]
@@ -341,12 +368,19 @@ class ChainState:
 class ChainResult:
     """Result of one MFDA chain: ``X``, ``X'`` and the estimator after the burn-in.
 
+    The row of level 1 is a Markov chain that targets the posterior of level 1.
+    The row of a level ``k >= 2`` consists of subchains, each of which restarts
+    from the current sample of level ``k - 1``; in general it is therefore not
+    a sample of the posterior of level ``k``. For the same reason the single
+    entries of ``contributions`` are not corrections between the posteriors of
+    two levels. Only their sum, the estimator, has a meaning.
+
     Parameters
     ----------
     samples : list[np.ndarray]
-        Per level ``i`` (index ``i - 1``) the samples ``X_i``, shape ``(K_i, 3)``.
+        Per level ``k`` (index ``k - 1``) the samples ``X_k``, shape ``(K_k, 3)``.
     proposals : list[np.ndarray]
-        Per level the proposals ``X'_i``, shape ``(K_i, 3)``; empty for the coarsest level.
+        Per level the proposals ``X'_k``, shape ``(K_k, 3)``; empty for the coarsest level.
     estimator : np.ndarray
         Multilevel estimator ``theta_hat = (eps, sigma, q)`` of the posterior
         mean, see :func:`mfda_estimator`.
@@ -384,7 +418,7 @@ def run_chain(
     ``M_1 = config.chain_length``). All entries (all levels, samples and
     proposals) produced during the first ``B`` fine-level steps, including
     their subchains, are discarded, so the finest level keeps exactly ``M_1``
-    samples and level ``i + 1`` keeps ``K_{i+1} = K_i * M~_{i+1}`` samples.
+    samples and level ``k + 1`` keeps ``K_{k+1} = K_k * M~_{k+1}`` samples.
 
     The loop over the fine-level steps is the loop of ``MultifidelityMCMC``
     for level 1. It is written out here because the lengths of all lists have
@@ -441,19 +475,21 @@ def mfda_step(
     forward: ForwardModel,
     rng: np.random.Generator,
 ) -> np.ndarray:
-    """Perform one delayed-acceptance step on a level ``i < eta``.
+    """Perform one delayed-acceptance step on a level ``k < eta``.
 
     This is one pass through the loop body of ``MultifidelityMCMC`` (SI). It
-    runs a subchain of the fixed length ``M~_{i+1}`` on level ``i + 1``, starting
+    runs a subchain of the fixed length ``M~_{k+1}`` on level ``k + 1``, starting
     from the current sample: by recursion (:func:`multifidelity_markov_chain`)
-    if level ``i + 1`` is not the coarsest, otherwise by :func:`chemical_mh`.
-    Then it draws ``k ~ U{1..M~_{i+1}}``, takes the ``k``-th subchain state as
-    proposal and accepts or rejects it with the delayed-acceptance probability
-    (:func:`acceptance_probability`).
+    if level ``k + 1`` is not the coarsest, otherwise by :func:`chemical_mh`.
+    Then it draws the subchain index uniformly from ``1..M~_{k+1}``, takes the
+    subchain state with this index as proposal and accepts or rejects it with
+    the delayed-acceptance probability (:func:`acceptance_probability`). The
+    subchain index is the variable ``k`` of the code below and the index ``k``
+    of the SI, where the level is called ``i``.
 
-    The subchain always runs to its full length, also beyond ``k``, and all of
-    its states are stored in ``state``. The SI states this as a requirement
-    for an unbiased multilevel estimator.
+    The subchain always runs to its full length, also beyond the subchain
+    index, and all of its states are stored in ``state``. The SI states this
+    as a requirement for an unbiased multilevel estimator.
 
     Parameters
     ----------
@@ -486,7 +522,8 @@ def mfda_step(
             current, level + 1, n_sub, config, state, forward, rng
         )
 
-    # k is drawn after the full subchain is generated; the draw count is fixed
+    # the subchain index k is drawn after the full subchain is generated; the
+    # number of draws is fixed
     k = int(rng.integers(1, n_sub + 1))
     proposal = subchain[k - 1]
     state.proposals[level - 1].append(proposal.copy())
@@ -495,8 +532,9 @@ def mfda_step(
     u = rng.random()
 
     # The proposal equals the current sample if the subchain rejected all of
-    # its steps up to k. The next sample is then the current one whatever p is
-    # (SI: "proposal rejected on the coarser level"), so p is not computed.
+    # its steps up to the subchain index. The next sample is then the current
+    # one whatever p is (SI: "proposal rejected on the coarser level"), so p
+    # is not computed.
     if not np.array_equal(proposal, current):
         p = acceptance_probability(level, config, current, proposal, forward)
         if u <= p:
@@ -515,7 +553,7 @@ def multifidelity_markov_chain(
     forward: ForwardModel,
     rng: np.random.Generator,
 ) -> list[np.ndarray]:
-    """Generate a chain of fixed length on a level ``i < eta``.
+    """Generate a chain of fixed length on a level ``k < eta``.
 
     This is the loop of ``MultifidelityMCMC`` (SI); the loop body is
     :func:`mfda_step`. The function is called for the subchains on the levels
@@ -646,19 +684,21 @@ def acceptance_probability(
 ) -> float:
     """Delayed-acceptance probability of a proposal from the coarser level.
 
-    This is ``AcceptanceProb`` of the SI with ``m = i`` and ``n = i + 1``:
+    This is ``AcceptanceProb`` of the SI for the finer level ``k`` and the
+    coarser level ``k + 1`` (``m`` and ``n`` in the SI):
 
-    ``p = min(1, L_i(theta') L_{i+1}(theta) / (L_i(theta) L_{i+1}(theta')))``.
+    ``p = min(1, L_k(theta') L_{k+1}(theta) / (L_k(theta) L_{k+1}(theta')))``.
 
-    Each likelihood ``L_l`` is evaluated for the diffusion coefficient of its
-    own level, ``D_{N_l}``, with the width ``t_l`` and the finite-size
-    correction ``C_l`` of that level. The prior is the same on both levels, so
-    it cancels and is not included.
+    Each of the two likelihoods is evaluated for the diffusion coefficient of
+    its own level, with the width and the finite-size correction of that
+    level: ``L_k`` for ``D_{N_k}`` with ``t_k`` and ``C_k``, and ``L_{k+1}`` for
+    ``D_{N_{k+1}}`` with ``t_{k+1}`` and ``C_{k+1}``. The prior is the same on
+    both levels, so it cancels and is not included.
 
     Parameters
     ----------
     level : int
-        The finer level ``i`` (1-based, ``i < eta``); the coarser level is ``i + 1``.
+        The finer level ``k`` (1-based, ``k < eta``); the coarser level is ``k + 1``.
     config : MFDAConfig
         Algorithm settings (molecule numbers, ``t_k`` and ``C_k`` per level).
     current_sample : np.ndarray
@@ -747,7 +787,7 @@ def log_likelihood(
 ) -> float:
     """Logarithmic likelihood of a diffusion coefficient given the reference data.
 
-    This is the logarithm of the likelihood ``L_l(D)`` of the SI, for level ``k``:
+    This is the logarithm of the likelihood of the SI (``L_l`` there) for level ``k``:
 
     ``log L_k(D) = -(Dbar_exp - (D + C_k))^2 / (2 (sigma_exp^2 + t_k^2))``
 
@@ -839,26 +879,33 @@ def log_prior(
 def mfda_estimator(
     samples: list[np.ndarray], proposals: list[np.ndarray]
 ) -> tuple[np.ndarray, list[np.ndarray]]:
-    """Multilevel estimator ``sum_{i<eta} [mean(X_i) - mean(X'_i)] + mean(X_eta)``.
+    """Multilevel estimator ``sum_{k<eta} [mean(X_k) - mean(X'_k)] + mean(X_eta)``.
 
     This is the estimator ``theta_hat`` of the posterior mean in step 3 of
-    ``MarkovChain`` (SI). Each mean runs over the ``K_i`` entries of its level.
-    Entry ``j`` of ``X'_i`` is the proposal of the step that produced entry
-    ``j`` of ``X_i``.
+    ``MarkovChain`` (SI). Each mean runs over the ``K_k`` entries of its level.
+    Entry ``j`` of ``X'_k`` is the proposal of the step that produced entry
+    ``j`` of ``X_k``.
+
+    The terms of the sum, which are returned as contributions, have no meaning
+    of their own. The rows ``X_k`` and ``X'_{k-1}`` of a level ``k >= 2`` come
+    from subchains that restart from the current sample of level ``k - 1``, so
+    in general they are not samples of the posterior of level ``k``, and a
+    single term is not the difference of two posterior means.
 
     Parameters
     ----------
     samples : list[np.ndarray]
-        Per level ``i`` (index ``i - 1``) the samples ``X_i``, shape ``(K_i, d)``.
+        Per level ``k`` (index ``k - 1``) the samples ``X_k``, shape ``(K_k, d)``.
     proposals : list[np.ndarray]
-        Per level the proposals ``X'_i``, shape ``(K_i, d)``; the coarsest level
+        Per level the proposals ``X'_k``, shape ``(K_k, d)``; the coarsest level
         entry is ignored (may be empty).
 
     Returns
     -------
     tuple[np.ndarray, list[np.ndarray]]
-        The estimator and the contribution of each level. Level 1 (finest) is
-        the first entry; the last entry is the coarsest-level mean.
+        The estimator and the contribution of each level, that is the term
+        ``mean(X_k) - mean(X'_k)``. Level 1 (finest) is the first entry; the
+        last entry is the coarsest-level mean.
 
     Raises
     ------
