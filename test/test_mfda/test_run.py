@@ -475,3 +475,30 @@ def test_toml_options(tmp_path: Path) -> None:
     config = build_config(args)
     assert config.likelihood_widths == (0.0, 0.05)
     assert config.fs_corrections == (0.0, 0.0)
+
+
+def test_write_manifest_leaves_no_temporary_file_on_error(tmp_path: Path) -> None:
+    """A manifest that cannot be serialised leaves neither a target nor a temporary file."""
+    with pytest.raises(TypeError):
+        run_manager.write_manifest(tmp_path / "manifest.json", {"a": {1, 2}})
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_chain_file_leaves_no_temporary_file_on_write_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failing ``write_results`` leaves no temporary chain file; the error propagates."""
+
+    def failing_write_results(path: Path, *args: object, **kwargs: object) -> None:
+        Path(path).write_bytes(b"partial")
+        raise OSError("simulated write error")
+
+    monkeypatch.setattr(run_manager, "write_results", failing_write_results)
+    wd = tmp_path / "run"
+    wd.mkdir()
+    settings = run_manager.build_settings(make_args(wd), 1)
+    with pytest.raises(OSError, match="simulated write error"):
+        run_manager._run_one_chain(0, settings, str(wd))
+    assert not any(
+        p.name.endswith(".tmp.hdf5") or ".tmp" in p.name for p in wd.iterdir()
+    )

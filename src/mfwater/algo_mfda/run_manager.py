@@ -301,15 +301,15 @@ def write_manifest(path: Path, settings: dict[str, Any]) -> None:
     # Hard link of a temporary file: atomic, and fails if the target exists.
     # random name: a leftover or a process with the same id elsewhere cannot collide
     tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
-    with open(tmp, "x", encoding="utf-8") as f:
-        json.dump(settings, f, indent=2)
-        f.flush()
-        os.fsync(f.fileno())
     try:
+        with open(tmp, "x", encoding="utf-8") as f:
+            json.dump(settings, f, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
         os.link(tmp, path)
     finally:
-        # only our own temporary file is removed
-        tmp.unlink()
+        # only our own temporary file is removed; it does not exist if open failed
+        tmp.unlink(missing_ok=True)
 
 
 def check_manifest(stored: dict[str, Any], settings: dict[str, Any]) -> None:
@@ -554,14 +554,14 @@ def _run_one_chain(
     # A random name cannot collide with the leftover of a dead process or with a
     # process of another node that has the same id on a shared file system.
     tmp = workdir / f".chain_{chain:03d}.{uuid.uuid4().hex}.tmp.hdf5"
-    write_results(tmp, result, config, {**settings, "chain": chain})
-    with open(tmp, "rb") as written:
-        os.fsync(written.fileno())  # the data are on disk before the file is linked
     try:
+        write_results(tmp, result, config, {**settings, "chain": chain})
+        with open(tmp, "rb") as written:
+            os.fsync(written.fileno())  # the data are on disk before the file is linked
         # os.link fails if the final file exists: results are never overwritten
         os.link(tmp, final)
     finally:
-        tmp.unlink()
+        tmp.unlink(missing_ok=True)  # missing if the writer failed before creating it
     return {
         "chain": chain,
         "estimator": result.estimator.tolist(),
