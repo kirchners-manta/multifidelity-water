@@ -1,4 +1,4 @@
-"""Estimate optimal model evaluations from a given budget."""
+"""Allocate a computational budget to the models (``eval-estimator``)."""
 
 from __future__ import annotations
 
@@ -20,11 +20,18 @@ def evaluate_estimator(args: argparse.Namespace) -> int:
     deviations and correlations in the **same** order. Everything is computed before the
     file is changed, so a failing run leaves it untouched.
 
+    The calibration results are kept with the suffix ``_initial`` (attributes
+    ``mean_initial``, ``std_initial``, ``n_evals_initial``, ``computation_time_initial``
+    and the datasets ``diffusion_coeff_initial``, ``lj_params_initial``, ``seeds_initial``,
+    ``charges_initial``), and the originals are removed, because the next step
+    (``chemmodel-prep`` for the performance phase) samples new parameters and
+    evaluations. The attributes ``n_evals`` (optimal number) and ``alpha`` replace them.
+
     Parameters
     ----------
     args : argparse.Namespace
         Command line arguments. ``args.budget`` is the computational budget in the unit
-        of the model costs (core-seconds).
+        of the model costs (core-seconds). The input file is updated in place.
 
     Returns
     -------
@@ -54,7 +61,8 @@ def evaluate_estimator(args: argparse.Namespace) -> int:
 
         models.attrs["budget"] = args.budget
 
-        # save old attributes and datasets, remove deprecated ones
+        # The performance phase draws fresh samples under the original names, so the
+        # calibration samples are kept under a new name.
         if "lj_params" in models:
             models["lj_params_initial"] = models["lj_params"]
             del models["lj_params"]
@@ -73,7 +81,7 @@ def evaluate_estimator(args: argparse.Namespace) -> int:
             mod.attrs["computation_time_initial"] = mod.attrs["computation_time"]
             mod["diffusion_coeff_initial"] = mod["diffusion_coeff"]
 
-            # and remove deprecated attributes / data sets
+            # the performance phase writes new values of these under the original names
             del mod.attrs["mean"]
             del mod.attrs["std"]
             del mod["diffusion_coeff"]

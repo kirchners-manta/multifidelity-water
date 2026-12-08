@@ -1,3 +1,3 @@
-"""Public exports for the model-selection module."""
+"""Public exports of the ``model-select`` algorithm (optimal model subset)."""
 
 from .model_selection import get_ordered_index_combinations, select_optimal_models

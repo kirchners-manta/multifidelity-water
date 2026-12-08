@@ -31,7 +31,8 @@ from ..algo_input import model_groups
 from ..md.cache import CachedForwardModel
 from .sampling import Samples, read_samples
 
-#: The MD forward model returns D in 1e-9 m^2/s, paper I stores 1e-12 m^2/s.
+#: The MD forward model returns D in 1e-9 m^2/s, paper I stores 1e-12 m^2/s:
+#: multiply by ``D_SCALE`` when reading an evaluation.
 D_SCALE = 1000.0
 D_UNIT = "1e-12 m^2/s"
 COST_UNIT = "core-s"
@@ -99,6 +100,7 @@ def read_evaluation(
     )
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
+    # old results have no cost_complete: then a cost that is present counts as complete
     cost = data.get("cpu_time_s")
     complete = bool(data.get("cost_complete", cost is not None)) and cost is not None
     return Evaluation(d * D_SCALE, None if cost is None else float(cost), complete)
@@ -202,7 +204,13 @@ class Calibration:
 
     @property
     def n_evals(self) -> int:
-        """Return the number of calibration evaluations per model."""
+        """Return the number of calibration evaluations per model.
+
+        Returns
+        -------
+        int
+            Number of columns of ``D``.
+        """
         return int(self.D.shape[1])
 
 
@@ -321,7 +329,8 @@ def write_calibration(f: h5py.File, cal: Calibration) -> None:
     f : h5py.File
         File opened for writing.
     cal : Calibration
-        Calibration data (``samples`` must not be None).
+        Calibration data (``samples`` must not be None, otherwise the samples cannot
+        be stored and an ``AssertionError`` is raised).
     """
     assert cal.samples is not None
     models = f.create_group("models")
@@ -575,7 +584,7 @@ def write_summary(
     """
     f.create_dataset("budget", data=np.array(budgets))
     f.create_dataset("mfmc_estimator", data=np.array([r.estimator for r in results]))
-    rmse = results[0].rmse_cost
+    rmse = results[0].rmse_cost  # the same basis for all budgets
     f.create_dataset("mfmc_error", data=np.array([r.errors[rmse] for r in results]))
     f.create_dataset("gamma", data=np.array([r.gammas[rmse] for r in results]))
     for basis in ("calibration", "performance"):
@@ -686,6 +695,7 @@ def write_hdf5_once(path: Path, writer: Callable[[h5py.File], None]) -> bool:
     RuntimeError
         If ``path`` exists with different content.
     """
+    # the process id keeps the temporary names of concurrent jobs apart
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     with h5py.File(tmp, "x") as f:
         writer(f)

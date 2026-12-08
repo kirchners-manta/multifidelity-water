@@ -53,6 +53,9 @@ def mfmc_jobscript(args: argparse.Namespace) -> int:
             f"({profile.cores_per_node} cores)."
         )
 
+    # The job script passes the run TOML as ``-c`` and sets ``--lammps-cmd`` from the
+    # cluster profile only if the TOML does not set ``lammps_cmd`` itself (the TOML
+    # overrides the command line).
     run_toml = Path(args.config).resolve()
     with open(run_toml, "rb") as f:
         run_keys = {k.replace("-", "_") for k in tomllib.load(f)}
