@@ -1,0 +1,136 @@
+"""Result files of an MFDA run: one HDF5 file per chain and the summary file.
+
+Technical side. The sampling algorithm (:mod:`.engine`) returns its result in
+memory; this module defines how it is stored on disk and read back.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+import h5py
+import numpy as np
+
+from .engine import ChainResult, MFDAConfig
+
+
+def write_results(
+    path: str | Path,
+    result: ChainResult,
+    config: MFDAConfig,
+    args: dict[str, Any],
+) -> None:
+    """Write a chain result to a new HDF5 file.
+
+    Attributes ``n_burnin`` (``B``), ``chain_length`` (``M_1``, fine-level steps
+    kept) and ``n_steps_total`` (``B + M_1``, fine-level steps run) record the
+    chain length; the stored lists contain only post-burn-in entries.
+
+    Parameters
+    ----------
+    path : str or Path
+        Output file; must not exist.
+    result : ChainResult
+        The chain result.
+    config : MFDAConfig
+        Algorithm settings (stored as attributes).
+    args : dict
+        Command line arguments (stored as JSON).
+
+    Raises
+    ------
+    FileExistsError
+        If ``path`` already exists (existing output is never overwritten).
+    """
+    path = Path(path)
+    if path.exists():
+        raise FileExistsError(f"Output file {path} exists, refusing to overwrite.")
+
+    # mode "x" fails if the file exists, as a second guard against overwriting
+    with h5py.File(path, "x") as f:
+        for i, s in enumerate(result.samples, start=1):
+            f.create_dataset(f"samples_level{i}", data=s)
+        for i, p in enumerate(result.proposals, start=1):
+            if i < config.n_levels:
+                f.create_dataset(f"proposals_level{i}", data=p)
+        f.create_dataset("estimator", data=result.estimator)
+        f.create_dataset("contributions", data=np.array(result.contributions))
+        # the entropy of a SeedSequence exceeds 64 bit, so it is stored as text
+        f.attrs["seed"] = str(result.seed)
+        f.attrs["args"] = json.dumps(args, default=str)
+        f.attrs["n_burnin"] = result.n_burnin
+        f.attrs["chain_length"] = config.chain_length
+        f.attrs["n_steps_total"] = config.n_burnin + config.chain_length
+        f.attrs["molecules"] = np.array(config.molecules)
+        f.attrs["subchain_lengths"] = np.array(config.subchain_lengths)
+        f.attrs["likelihood_widths"] = np.array(config.likelihood_widths)
+        f.attrs["fs_corrections"] = np.array(config.fs_corrections)
+        f.attrs["replicas"] = np.array(config.replicas)
+        f.attrs["free_mask"] = config.free_mask
+
+
+def load_finished_chain(path: Path, chain: int) -> dict[str, Any]:
+    """Read the estimator of a chain finished in an earlier invocation.
+
+    Parameters
+    ----------
+    path : Path
+        ``chain_{c:03d}.hdf5``.
+    chain : int
+        Chain index.
+
+    Returns
+    -------
+    dict
+        Same keys as :func:`_run_one_chain`; evaluation counters are zero.
+    """
+    with h5py.File(path, "r") as f:
+        est = np.asarray(f["estimator"]).tolist()
+    return {"chain": chain, "estimator": est, "n_hits": 0, "n_computed": 0}
+
+
+def write_summary(
+    path: Path, results: Sequence[dict[str, Any]], settings: dict[str, Any]
+) -> np.ndarray:
+    """Write the combined summary file and return the combined estimator.
+
+    Parameters
+    ----------
+    path : Path
+        Summary file; must not exist.
+    results : Sequence[dict]
+        Chain results from :func:`run_chains`.
+    settings : dict
+        Manifest settings.
+
+    Returns
+    -------
+    np.ndarray
+        Combined estimator, the mean over chains.
+
+    Raises
+    ------
+    FileExistsError
+        If ``path`` exists.
+    """
+    if path.exists():
+        raise FileExistsError(f"Summary file {path} exists, refusing to overwrite.")
+    estimators = np.array([r["estimator"] for r in results])
+    combined = estimators.mean(axis=0)
+    # between-chain standard deviation needs at least two chains
+    spread = (
+        estimators.std(axis=0, ddof=1)
+        if len(estimators) > 1
+        else np.full(estimators.shape[1], np.nan)
+    )
+    with h5py.File(path, "x") as f:
+        f.create_dataset("estimators", data=estimators)
+        f.create_dataset("estimator", data=combined)
+        f.create_dataset("estimator_std_between_chains", data=spread)
+        f.attrs["settings"] = json.dumps(settings)
+        f.attrs["seed"] = str(settings["seed"])
+        f.attrs["chain_files"] = [f"chain_{r['chain']:03d}.hdf5" for r in results]
+    return combined

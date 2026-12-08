@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .markov_chain import build_config
+from .arguments import build_config
 from .run_manager import cpus_per_level, required_cpus
 
 _DATA_DIR = Path(__file__).parent / "data"

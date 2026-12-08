@@ -35,7 +35,7 @@ from typing import Any
 import numpy as np
 
 from ..msdiff_io import parse_msdiff_d_raw
-from .forward_model import (
+from .keys import (
     _check_theta,
     derive_seeds,
     evaluation_key,

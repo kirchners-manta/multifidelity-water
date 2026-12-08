@@ -9,7 +9,7 @@ little additional wall time.
 Every replica is an ordinary cache entry of
 :class:`~mfwater.md.cache.CachedForwardModel`: replica 0 is the evaluation
 without replicas (same key, directory and seeds), replica ``r >= 1`` has the
-explicit seeds of :func:`~mfwater.md.forward_model.replica_seeds`. The cache
+explicit seeds of :func:`~mfwater.md.keys.replica_seeds`. The cache
 stores the individual values; the mean is formed when the value is requested.
 
 Concurrency: the replicas run in threads of the calling process. This is
@@ -30,7 +30,8 @@ from pathlib import Path
 import numpy as np
 
 from .cache import CachedForwardModel
-from .forward_model import ForwardModel, replica_seeds
+from .forward_model import ForwardModel
+from .keys import replica_seeds
 
 
 class ReplicatedForwardModel:

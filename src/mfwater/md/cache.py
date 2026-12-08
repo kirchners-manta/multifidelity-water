@@ -10,7 +10,7 @@ result. Directories of MD attempts next to it (``attempt_k/``) are never touched
 
 The directory name is the hash of the evaluation key. For the ``mfda`` protocol
 without explicit seeds the key is the one of the first MFDA version, so existing
-caches stay valid; see :func:`mfwater.md.forward_model.evaluation_key`.
+caches stay valid; see :func:`mfwater.md.keys.evaluation_key`.
 """
 
 from __future__ import annotations
@@ -25,10 +25,10 @@ from typing import Any
 
 import numpy as np
 
-from .forward_model import (
+from .forward_model import ForwardModel
+from .keys import (
     LEGACY_PROTOCOL,
     EvaluationKey,
-    ForwardModel,
     _check_theta,
     derive_seeds,
     evaluation_key,
@@ -85,7 +85,7 @@ class CachedForwardModel:
         Returns
         -------
         tuple
-            Key from :func:`mfwater.md.forward_model.evaluation_key`. Models
+            Key from :func:`mfwater.md.keys.evaluation_key`. Models
             without ``protocol``/``orthoboxy`` attributes count as ``mfda`` with
             a cubic box.
         """

@@ -3,7 +3,7 @@
 The diffusion coefficient from a periodic box of side ``L`` underestimates the
 infinite-system value by ``C = xi k_B T / (6 pi eta L)`` (Yeh and Hummer,
 J. Phys. Chem. B 108, 15873 (2004)). The MFDA likelihood adds ``C_k`` to the
-simulated ``D`` of level ``k`` (see :func:`~.multifidelity_mcmc.log_likelihood`).
+simulated ``D`` of level ``k`` (see :func:`~.engine.log_likelihood`).
 
 Temperature and viscosity are the constant values of the msdiff call of paper I
 (:data:`mfwater.md.pipeline.PAPER_I_MSDIFF_ARGS`), so ``C_k`` depends on the

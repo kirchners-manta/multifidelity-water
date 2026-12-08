@@ -16,14 +16,12 @@ import numpy as np
 import pytest
 
 from mfwater.algo_mfda import run_manager
-from mfwater.algo_mfda.markov_chain import build_config, run_chain
+from mfwater.algo_mfda.arguments import build_config
+from mfwater.algo_mfda.engine import run_chain
 from mfwater.algo_mfda.run_manager import markov_chain_eval
 from mfwater.argparser import parse_args, parser
-from mfwater.md.forward_model import (
-    DummyForwardModel,
-    evaluation_key,
-    replica_seeds,
-)
+from mfwater.md.dummy import DummyForwardModel
+from mfwater.md.keys import evaluation_key, replica_seeds
 
 from . import fake_md_tool
 

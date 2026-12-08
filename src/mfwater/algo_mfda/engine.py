@@ -21,8 +21,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ..argparser import constants
 from ..md.forward_model import ForwardModel
+from .problem import REFERENCE_DIFFUSION_COEFFICIENTS
 
 
 # eq=False: array fields make the generated __eq__/__hash__ unusable (ambiguous
@@ -244,6 +244,90 @@ class ChainState:
         for i in range(len(self.samples)):
             del self.samples[i][: n_samples[i]]
             del self.proposals[i][: n_proposals[i]]
+
+
+@dataclass
+class ChainResult:
+    """Result of one MFDA chain (post-burn-in).
+
+    Parameters
+    ----------
+    samples : list[np.ndarray]
+        Per level ``i`` (index ``i - 1``) the samples ``X_i``, shape ``(K_i, 3)``.
+    proposals : list[np.ndarray]
+        Per level the proposals ``X'_i``, shape ``(K_i, 3)``; empty for the coarsest level.
+    estimator : np.ndarray
+        Multilevel estimator ``(eps, sigma, q)``.
+    contributions : list[np.ndarray]
+        Contribution of each level to the estimator (level 1 first).
+    seed : int or None
+        Seed entropy of the run (``None`` if not recorded); the chain's
+        generator is ``default_rng([seed, chain])``.
+    n_burnin : int
+        Number of discarded burn-in steps ``B`` on the fine level (the chain ran
+        ``B + M_1`` fine steps, the stored lists hold the ``M_1`` kept ones).
+    """
+
+    samples: list[np.ndarray]
+    proposals: list[np.ndarray]
+    estimator: np.ndarray
+    contributions: list[np.ndarray]
+    seed: int | None
+    n_burnin: int
+
+
+def run_chain(
+    config: MFDAConfig,
+    forward: ForwardModel,
+    rng: np.random.Generator,
+    seed: int | None = None,
+) -> ChainResult:
+    """Run one MFDA chain on the finest level.
+
+    The chain runs ``B + M_1`` fine-level steps (``B = config.n_burnin``,
+    ``M_1 = config.chain_length``). All entries (all levels, samples and
+    proposals) produced during the first ``B`` fine-level steps, including
+    their subchains, are discarded, so the finest level keeps exactly ``M_1``
+    samples.
+
+    Parameters
+    ----------
+    config : MFDAConfig
+        Algorithm settings, including chain length and burn-in.
+    forward : ForwardModel
+        Forward model ``forward(n_molecules, theta) -> D`` (cached by the caller).
+    rng : np.random.Generator
+        The single random number generator of the algorithm.
+    seed : int, optional
+        Seed entropy, only stored in the result.
+
+    Returns
+    -------
+    ChainResult
+        Post-burn-in samples, proposals and estimator.
+    """
+    state = ChainState.empty(config.n_levels)
+
+    # initial sample theta_0 ~ N(mu, Sigma) on the free components
+    current = proposal_kernel(config.means, config.kernel_noise, rng, config.free_mask)
+
+    # B = 0 keeps everything, i.e. cut at zero entries
+    cut: tuple[list[int], list[int]] = ([0] * config.n_levels, [0] * config.n_levels)
+    for step in range(1, config.n_burnin + config.chain_length + 1):
+        current = mfda_step(current, 1, config, state, forward, rng)
+        if step == config.n_burnin:
+            # list lengths after step B mark the end of the burn-in on every level
+            cut = state.lengths()
+
+    state.truncate_front(*cut)
+
+    samples = [np.asarray(s, dtype=float).reshape(-1, 3) for s in state.samples]
+    proposals = [np.asarray(p, dtype=float).reshape(-1, 3) for p in state.proposals]
+    estimator, contributions = mfda_estimator(samples, proposals)
+
+    return ChainResult(
+        samples, proposals, estimator, contributions, seed, config.n_burnin
+    )
 
 
 def mfda_step(
@@ -560,7 +644,7 @@ def log_likelihood(
     float
         The logarithmic likelihood (up to a constant).
     """
-    reference_values = constants.TARGET_DIFFUSION_COEFFICIENT
+    reference_values = REFERENCE_DIFFUSION_COEFFICIENTS
     variance = reference_values.std() ** 2 + likelihood_width**2
     residual = reference_values.mean() - (input_val + fs_correction)
     return float(-(residual**2) / (2.0 * variance))

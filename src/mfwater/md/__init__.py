@@ -6,14 +6,9 @@ the names defined here, so that older import paths keep working.
 """
 
 from .cache import CachedForwardModel
-from .forward_model import (
-    DummyForwardModel,
-    ForwardModel,
-    derive_seeds,
-    evaluation_key,
-    key_hash,
-    replica_seeds,
-)
+from .dummy import DummyForwardModel
+from .forward_model import ForwardModel
+from .keys import derive_seeds, evaluation_key, key_hash, replica_seeds
 from .lammps_log import LammpsCost, parse_lammps_log
 from .pipeline import MDForwardModel
 from .pool import PoolResult, PoolStatus, Task, run_pool

@@ -24,31 +24,29 @@ import json
 import os
 import subprocess
 import time
-from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
-import h5py
 import numpy as np
 
 from ..__version__ import __version__
-from ..argparser import constants
-from ..md.forward_model import DummyForwardModel, ForwardModel
+from ..md.dummy import DummyForwardModel
+from ..md.forward_model import ForwardModel
 from ..md.pipeline import MDForwardModel
 from ..md.replicas import ReplicatedForwardModel
 from ..md.system import calc_cpus
-from .markov_chain import (
+from .arguments import (
     as_int_list,
     build_config,
     make_config,
     resolve_likelihood_settings,
     resolve_replicas,
     resolve_subchain_lengths,
-    run_chain,
-    write_results,
 )
-from .multifidelity_mcmc import MFDAConfig
+from .engine import MFDAConfig, run_chain
+from .problem import PRIOR_MEANS
+from .result_files import load_finished_chain, write_results, write_summary
 
 MANIFEST_NAME = "manifest.json"
 
@@ -492,26 +490,6 @@ def _run_one_chain(
     }
 
 
-def _load_finished_chain(path: Path, chain: int) -> dict[str, Any]:
-    """Read the estimator of a chain finished in an earlier invocation.
-
-    Parameters
-    ----------
-    path : Path
-        ``chain_{c:03d}.hdf5``.
-    chain : int
-        Chain index.
-
-    Returns
-    -------
-    dict
-        Same keys as :func:`_run_one_chain`; evaluation counters are zero.
-    """
-    with h5py.File(path, "r") as f:
-        est = np.asarray(f["estimator"]).tolist()
-    return {"chain": chain, "estimator": est, "n_hits": 0, "n_computed": 0}
-
-
 def run_chains(
     workdir: Path, settings: dict[str, Any]
 ) -> tuple[list[dict[str, Any]], dict[int, str]]:
@@ -542,7 +520,7 @@ def run_chains(
         path = workdir / f"chain_{c:03d}.hdf5"
         if path.exists():
             print(f"Chain {c:03d}: finished in an earlier run, skipping.")
-            done[c] = _load_finished_chain(path, c)
+            done[c] = load_finished_chain(path, c)
         else:
             todo.append(c)
 
@@ -575,50 +553,6 @@ def run_chains(
             f"{r['n_computed']} computed."
         )
     return [done[c] for c in sorted(done)], failed
-
-
-def write_summary(
-    path: Path, results: Sequence[dict[str, Any]], settings: dict[str, Any]
-) -> np.ndarray:
-    """Write the combined summary file and return the combined estimator.
-
-    Parameters
-    ----------
-    path : Path
-        Summary file; must not exist.
-    results : Sequence[dict]
-        Chain results from :func:`run_chains`.
-    settings : dict
-        Manifest settings.
-
-    Returns
-    -------
-    np.ndarray
-        Combined estimator, the mean over chains.
-
-    Raises
-    ------
-    FileExistsError
-        If ``path`` exists.
-    """
-    if path.exists():
-        raise FileExistsError(f"Summary file {path} exists, refusing to overwrite.")
-    estimators = np.array([r["estimator"] for r in results])
-    combined = estimators.mean(axis=0)
-    # between-chain standard deviation needs at least two chains
-    spread = (
-        estimators.std(axis=0, ddof=1)
-        if len(estimators) > 1
-        else np.full(estimators.shape[1], np.nan)
-    )
-    with h5py.File(path, "x") as f:
-        f.create_dataset("estimators", data=estimators)
-        f.create_dataset("estimator", data=combined)
-        f.create_dataset("estimator_std_between_chains", data=spread)
-        f.attrs["settings"] = json.dumps(settings)
-        f.attrs["seed"] = str(settings["seed"])
-        f.attrs["chain_files"] = [f"chain_{r['chain']:03d}.hdf5" for r in results]
-    return combined
 
 
 def markov_chain_eval(args: argparse.Namespace) -> int:
@@ -801,9 +735,7 @@ def mfda_smoke(args: argparse.Namespace) -> int:
     forward = ReplicatedForwardModel(
         lambda: make_inner_model(settings, cache_dir), cache_dir, {n: n_replicas}
     )
-    theta = np.array(
-        [constants.OPC3_EPSILON_OO, constants.OPC3_SIGMA_OO, constants.OPC3_CHARGE_O]
-    )
+    theta = PRIOR_MEANS.copy()
     start = time.perf_counter()
     d = forward(n, theta)
     wall = time.perf_counter() - start

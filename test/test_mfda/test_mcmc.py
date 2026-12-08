@@ -8,21 +8,18 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from mfwater.algo_mfda.arguments import build_config, make_config
 from mfwater.algo_mfda.cache import CachedForwardModel
-from mfwater.algo_mfda.forward_model import ForwardModel
-from mfwater.algo_mfda.markov_chain import (
+from mfwater.algo_mfda.engine import (
     ChainResult,
-    build_config,
-    make_config,
-    run_chain,
-)
-from mfwater.algo_mfda.multifidelity_mcmc import (
     MFDAConfig,
     acceptance_probability,
     log_likelihood,
     mfda_estimator,
     proposal_kernel,
+    run_chain,
 )
+from mfwater.algo_mfda.forward_model import ForwardModel
 from mfwater.argparser import constants
 
 
