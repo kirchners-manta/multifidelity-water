@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+from typing import Any
 
 import h5py
 import numpy as np
@@ -502,3 +503,27 @@ def test_chain_file_leaves_no_temporary_file_on_write_error(
     assert not any(
         p.name.endswith(".tmp.hdf5") or ".tmp" in p.name for p in wd.iterdir()
     )
+
+
+def test_simultaneous_first_start_continues_as_restart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The slower of two fresh jobs reads the manifest of the faster one."""
+    wd = tmp_path / "run"
+    faster = run_manager.build_settings(make_args(wd, "--seed", "123"), 123)
+    write_manifest = run_manager.write_manifest
+
+    def write_after_faster_job(path: Path, settings: dict[str, Any]) -> None:
+        # the faster job writes its manifest between our exists-check and our write
+        write_manifest(path, faster)
+        write_manifest(path, settings)
+
+    monkeypatch.setattr(run_manager, "write_manifest", write_after_faster_job)
+    args = parser().parse_args(
+        [*(a for a in BASE if a not in ("--seed", "7")), "--workdir", str(wd)]
+    )
+    _, settings, restart = run_manager.prepare_run(args)
+    assert restart
+    assert settings["seed"] == 123
+    assert settings["fs_corrections"] == faster["fs_corrections"]  # the stored ones
+    assert json.loads((wd / "manifest.json").read_text())["seed"] == 123
