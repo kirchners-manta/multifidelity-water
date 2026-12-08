@@ -1,6 +1,7 @@
 """Backward-compatible import path of :mod:`mfwater.md.cache`.
 
-The implementation moved to the shared MD layer; everything is re-exported here.
+Technical side, no logic. The implementation moved to the shared MD layer;
+everything is re-exported here. The package itself does not import this module.
 ``os`` is imported because tests patch ``mfwater.algo_mfda.cache.os.replace``
 (the same module object that :mod:`mfwater.md.cache` uses).
 """

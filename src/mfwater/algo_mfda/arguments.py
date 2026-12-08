@@ -1,4 +1,16 @@
-"""Set up and run a Markov chain for a Multifidelity Delayed Acceptance MCMC."""
+"""Build the configuration of the sampler from the command-line arguments.
+
+Technical side. The functions here turn the values that argparse stores (or
+that a manifest holds) into the :class:`~.engine.MFDAConfig` that the sampler
+reads. They contain no part of the algorithm. :func:`build_config` starts from
+the argument namespace, :func:`make_config` from plain values.
+
+The rules a configuration must obey (number of levels, lengths, signs) are
+checked in :class:`~.engine.MFDAConfig`. Only what depends on how an option is
+written on the command line is handled here: a single value that stands for
+all levels, a missing required option, and the name of a correction method or
+of a parameter subset.
+"""
 
 from __future__ import annotations
 
@@ -16,7 +28,8 @@ def as_int_list(value: int | Sequence[int] | None) -> list[int]:
     """Normalise a command line value to a list of ints.
 
     The ``action_not_less_than`` argparse action stores a single value as a
-    scalar and several values as a list.
+    scalar and several values as a list; an option that was not given is
+    ``None``.
 
     Parameters
     ----------
@@ -162,9 +175,10 @@ def resolve_replicas(args: argparse.Namespace) -> list[int]:
 def build_config(args: argparse.Namespace) -> MFDAConfig:
     """Build the algorithm settings from the command line arguments.
 
-    Only CLI-specific work is done here (normalising list values); all
-    algorithm rules are checked by :class:`MFDAConfig`. The number of levels is
-    ``len(--molecules)``; ``--models`` is ignored.
+    Only CLI-specific work is done here (normalising list values, resolving
+    the finite-size corrections); all algorithm rules are checked by
+    :class:`MFDAConfig`. The number of levels is ``len(--molecules)``;
+    ``--models`` is ignored.
 
     Parameters
     ----------
@@ -215,6 +229,10 @@ def make_config(
 ) -> MFDAConfig:
     """Build the :class:`MFDAConfig` with the OPC3 prior ``N(mu, diag(s**2))``.
 
+    The prior mean ``mu``, the widths ``s`` (shared by the prior and the
+    proposal kernel) and the calibrated components of each ``params`` choice
+    are the constants of :mod:`.problem`.
+
     Parameters
     ----------
     molecules : Sequence[int]
@@ -250,7 +268,7 @@ def make_config(
     if params not in FREE_MASKS:
         raise ValueError(f"Unknown params '{params}', choose from {list(FREE_MASKS)}.")
 
-    # prior mean = OPC3 values; the same Sigma is used for prior and proposal kernel
+    # the same widths serve as prior width and as kernel width (Sigma of the SI)
     return MFDAConfig(
         molecules=tuple(int(n) for n in molecules),
         subchain_lengths=tuple(int(m) for m in subchain_lengths),

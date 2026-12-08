@@ -2,8 +2,61 @@
 Algorithm: Markov Chain
 =========================
 
-This module contains functionality for running the Multifidelity Delayed Acceptance
-(MFDA) Markov chains of the MF-Water program.
+Multifidelity delayed-acceptance MCMC (MFDA) of the MF-Water program: the
+algorithms ``markov-chain``, ``mfda-smoke``, ``mfda-ncpu`` and
+``mfda-jobscript``.
+
+The package is divided into the mathematical engine and the technical code
+around it. A reader who wants to compare the sampler with the pseudocode of
+the SI needs the engine side only.
+
+Engine side
+-----------
+``engine.py``
+    The sampler. It implements the SI algorithms ``MarkovChain``
+    (``run_chain``), ``MultifidelityMCMC`` (``multifidelity_markov_chain`` and
+    ``mfda_step``), ``ChemicalMH`` (``chemical_mh``) and ``AcceptanceProb``
+    (``acceptance_probability``), together with the likelihood, the prior, the
+    proposal kernel and the estimator. It imports numpy, the forward-model
+    interface and the reference values, and nothing else.
+``problem.py``
+    Problem data: the experimental reference values, the prior mean and widths
+    and the parameter subsets that can be calibrated.
+``finite_size.py``
+    The finite-size corrections ``C_l`` of the likelihood (Yeh and Hummer).
+
+The fifth SI algorithm, ``ForwardModelEval``, enters the sampler as a callable
+``forward(N, theta) -> D``. Its interface is
+:class:`mfwater.md.forward_model.ForwardModel`; its implementations are in
+:mod:`mfwater.md`.
+
+Technical side
+--------------
+``arguments.py``
+    Builds the configuration of the sampler from the command-line arguments.
+``run_manager.py``
+    Run directory, manifest and restart checks, one process per chain, number
+    of CPUs, smoke test. It is the only module that calls the sampler.
+``result_files.py``
+    The HDF5 result file of a chain and the summary file.
+``jobscript.py``
+    Batch job script for a cluster.
+``cache.py``, ``forward_model.py``, ``md_pipeline.py``
+    Old import paths of names that moved to :mod:`mfwater.md`. They contain
+    no logic and the package does not use them.
+
+A ``markov-chain`` run
+----------------------
+``mfwater -a markov-chain ...`` is dispatched by ``mfwater.cli`` to
+``run_manager.markov_chain_eval``. This function checks the arguments, creates
+the run directory with its manifest (or compares the arguments with the
+manifest of an existing run directory) and starts one process per chain. Each
+process builds an ``MFDAConfig`` (``arguments.make_config``), a forward model
+(``mfwater.md``: MD programs or dummy, wrapped by the cache and the replica
+average) and a random number generator, and calls
+``engine.run_chain(config, forward, rng, seed)``. The returned samples,
+proposals and estimator are written to ``chain_{c:03d}.hdf5``. When all chains
+have ended, the summary file with the mean of their estimators is written.
 """
 
 from ..md.cache import CachedForwardModel

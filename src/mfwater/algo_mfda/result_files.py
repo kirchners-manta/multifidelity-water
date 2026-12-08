@@ -1,7 +1,13 @@
 """Result files of an MFDA run: one HDF5 file per chain and the summary file.
 
 Technical side. The sampling algorithm (:mod:`.engine`) returns its result in
-memory; this module defines how it is stored on disk and read back.
+memory; this module defines how it is stored on disk and read back. Existing
+files are never overwritten.
+
+``chain_{c:03d}.hdf5`` (:func:`write_results`) holds the samples and proposals
+of every level after the burn-in and the estimator of chain ``c``. The summary
+file (:func:`write_summary`) holds the estimators of all chains, their mean
+and their standard deviation.
 """
 
 from __future__ import annotations
@@ -25,9 +31,16 @@ def write_results(
 ) -> None:
     """Write a chain result to a new HDF5 file.
 
+    Datasets: ``samples_level{i}`` (``X_i``, shape ``(K_i, 3)``) for every
+    level, ``proposals_level{i}`` (``X'_i``) for every level except the
+    coarsest, ``estimator`` and ``contributions`` (one row per level).
+
     Attributes ``n_burnin`` (``B``), ``chain_length`` (``M_1``, fine-level steps
     kept) and ``n_steps_total`` (``B + M_1``, fine-level steps run) record the
-    chain length; the stored lists contain only post-burn-in entries.
+    chain length; the stored lists contain only post-burn-in entries. The
+    other attributes are ``seed``, ``args`` (JSON), ``molecules``,
+    ``subchain_lengths``, ``likelihood_widths``, ``fs_corrections``,
+    ``replicas`` and ``free_mask``.
 
     Parameters
     ----------
@@ -38,7 +51,8 @@ def write_results(
     config : MFDAConfig
         Algorithm settings (stored as attributes).
     args : dict
-        Command line arguments (stored as JSON).
+        Settings of the run, stored as JSON in the attribute ``args`` (the
+        manifest settings and the chain index).
 
     Raises
     ------
@@ -85,7 +99,10 @@ def load_finished_chain(path: Path, chain: int) -> dict[str, Any]:
     Returns
     -------
     dict
-        Same keys as :func:`_run_one_chain`; evaluation counters are zero.
+        ``chain``, ``estimator`` (list), ``n_hits`` and ``n_computed``, the
+        keys of a chain that ran in this invocation
+        (``run_manager._run_one_chain``). The two evaluation counters are zero,
+        because the chain was not run again.
     """
     with h5py.File(path, "r") as f:
         est = np.asarray(f["estimator"]).tolist()
@@ -97,12 +114,17 @@ def write_summary(
 ) -> np.ndarray:
     """Write the combined summary file and return the combined estimator.
 
+    Datasets: ``estimators`` (one row per chain), ``estimator`` (their mean)
+    and ``estimator_std_between_chains`` (their standard deviation with
+    ``ddof=1``, NaN for a single chain). Attributes: ``settings`` (the
+    manifest settings as JSON), ``seed`` and ``chain_files``.
+
     Parameters
     ----------
     path : Path
         Summary file; must not exist.
     results : Sequence[dict]
-        Chain results from :func:`run_chains`.
+        Chain results from ``run_manager.run_chains``.
     settings : dict
         Manifest settings.
 

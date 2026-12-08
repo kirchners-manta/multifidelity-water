@@ -74,7 +74,7 @@ def _check_seeds(seeds: tuple[int, int] | None) -> tuple[int, int] | None:
     Parameters
     ----------
     seeds : tuple[int, int] | None
-        ``(packmol_seed, velocity_seed)`` or None.
+        ``(packmol_seed, velocity_seed)`` or None (seeds derived from the key).
 
     Returns
     -------
@@ -183,7 +183,9 @@ def key_hash(key: EvaluationKey) -> str:
 def derive_seeds(key: EvaluationKey) -> tuple[int, int]:
     """Derive the MD seeds from the full hash of an evaluation key.
 
-    Explicit seeds stored in an extended key are returned unchanged.
+    Explicit seeds stored in an extended key are returned unchanged. The seeds
+    depend on the key only, so every chain and every restart that evaluates
+    the same ``(N, theta)`` starts its simulation with the same seeds.
 
     Parameters
     ----------

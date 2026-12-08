@@ -1,5 +1,9 @@
 """Average the forward model over independent replicas that run concurrently.
 
+Technical side. For the sampler the object defined here is the forward model
+``forward(N, theta) -> D``; that the value is a mean over several simulations
+is not visible to it.
+
 One MD evaluation of ``(N, theta)`` gives a noisy diffusion coefficient. The
 mean of ``M`` independent evaluations (replicas: same parameters, different
 seeds) has a smaller noise. :class:`ReplicatedForwardModel` returns this mean
@@ -62,6 +66,17 @@ class ReplicatedForwardModel:
         cache_dir: str | Path,
         replicas: Mapping[int, int] | None = None,
     ) -> None:
+        """Create one cached forward model (lane) per replica index.
+
+        Parameters
+        ----------
+        make_model : Callable[[], ForwardModel]
+            Creates one uncached forward model; called once per lane.
+        cache_dir : str | Path
+            Root directory of the cache, shared by all lanes.
+        replicas : Mapping[int, int] | None, optional
+            Number of replicas per number of molecules; default one everywhere.
+        """
         self.replicas = dict(replicas or {})
         n_lanes = max(self.replicas.values(), default=1)
         self.lanes = [
@@ -70,12 +85,24 @@ class ReplicatedForwardModel:
 
     @property
     def n_hits(self) -> int:
-        """Number of replica evaluations answered from memo or disk."""
+        """Number of replica evaluations answered from memo or disk.
+
+        Returns
+        -------
+        int
+            Sum of the hits of all lanes.
+        """
         return sum(lane.n_hits for lane in self.lanes)
 
     @property
     def n_computed(self) -> int:
-        """Number of replica evaluations computed by the wrapped models."""
+        """Number of replica evaluations computed by the wrapped models.
+
+        Returns
+        -------
+        int
+            Sum of the computed evaluations of all lanes.
+        """
         return sum(lane.n_computed for lane in self.lanes)
 
     def replica_seeds(

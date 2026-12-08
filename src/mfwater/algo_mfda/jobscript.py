@@ -1,8 +1,13 @@
 """Cluster-independent job scripts for MFDA runs.
 
+Technical side. This module writes the batch script that starts a
+``markov-chain`` run on a cluster (``mfda-jobscript``). It contains no part of
+the algorithm; of the run settings it only needs the number of cores.
+
 A cluster is described by a small TOML profile (``data/clusters/<name>.toml``)
 holding the scheduler header values, the environment setup and the LAMMPS launch
-commands (one for runs on one node, optionally one for runs on several nodes). The job script itself comes from one template per scheduler
+commands (one for runs on one node, optionally one for runs on several nodes).
+The job script itself comes from one template per scheduler
 (``data/jobscript_<scheduler>.sh.template``). Adding a cluster therefore means
 adding one TOML file (or passing ``--cluster-file``).
 """

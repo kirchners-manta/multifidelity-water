@@ -1,6 +1,9 @@
-"""Backward-compatible import path of :mod:`mfwater.md.forward_model`.
+"""Backward-compatible import path of the forward-model names of :mod:`mfwater.md`.
 
-The implementation moved to the shared MD layer; everything is re-exported here.
+Technical side, no logic. The implementation moved to the shared MD layer
+(:mod:`mfwater.md.forward_model` for the interface, :mod:`mfwater.md.keys` for
+keys and seeds, :mod:`mfwater.md.dummy` for the dummy model); everything is
+re-exported here. The package itself does not import this module.
 """
 
 from ..md.dummy import DummyForwardModel, forward_model_dummy  # noqa: F401

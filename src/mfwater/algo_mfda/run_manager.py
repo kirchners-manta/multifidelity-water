@@ -1,5 +1,21 @@
 """Run management for MFDA chains: manifest, parallel chains, restart, smoke test.
 
+Technical side. This module organises a ``markov-chain`` run around the
+sampler and contains no part of the algorithm. The sampler is called in one
+place, :func:`_run_one_chain`, as ``run_chain(config, forward, rng, seed)``
+(:func:`.engine.run_chain`).
+
+What :func:`markov_chain_eval` does, in order:
+
+1. :func:`prepare_run` checks the arguments, creates the run directory and
+   writes the manifest, or compares the arguments with the manifest of an
+   existing run directory (restart).
+2. :func:`run_chains` starts one process per unfinished chain. Each process
+   (:func:`_run_one_chain`) builds the configuration, the forward model with
+   its cache and the random number generator ``default_rng([seed, chain])``,
+   runs the sampler and writes ``chain_{c:03d}.hdf5``.
+3. The summary file is written from the estimators of all chains.
+
 Run directory layout (``--workdir``)::
 
     manifest.json                 arguments, seed, algorithm and package version, git hash
@@ -90,7 +106,7 @@ _STORED_ONLY_KEYS = ("lammps_cmd", "print_level")
 
 
 def make_inner_model(settings: dict[str, Any], cache_dir: Path) -> ForwardModel:
-    """Create the (uncached) forward model selected on the command line.
+    """Create the (uncached) forward model selected by ``--forward-model``.
 
     Parameters
     ----------
@@ -180,6 +196,12 @@ def build_settings(args: argparse.Namespace, seed: int) -> dict[str, Any]:
     -------
     dict
         JSON-serialisable settings, the content of the manifest.
+
+    Raises
+    ------
+    ValueError
+        If ``--likelihood-widths``, ``--fs-correction`` or ``--replicas`` are
+        missing or have the wrong number of values.
     """
     molecules = as_int_list(args.n_molecules)
     # resolved C_k are stored too: replay depends on the numbers, not only on the name
@@ -213,6 +235,9 @@ def build_settings(args: argparse.Namespace, seed: int) -> dict[str, Any]:
 def config_from_settings(settings: dict[str, Any]) -> MFDAConfig:
     """Build the algorithm settings from the manifest settings.
 
+    The chain processes use this function, so the sampler runs with exactly
+    the values that are stored in the manifest.
+
     Parameters
     ----------
     settings : dict
@@ -222,6 +247,11 @@ def config_from_settings(settings: dict[str, Any]) -> MFDAConfig:
     -------
     MFDAConfig
         Algorithm settings.
+
+    Raises
+    ------
+    ValueError
+        If :class:`~.engine.MFDAConfig` rejects the settings.
     """
     return make_config(
         settings["molecules"],
@@ -270,10 +300,10 @@ def check_manifest(stored: dict[str, Any], settings: dict[str, Any]) -> None:
     Entries in ``_STRICT_KEYS`` must be identical. A manifest without
     ``algorithm_version`` counts as version 1; a manifest without ``replicas``
     (written before the option existed) counts as one replica on every level,
-    which is what such a run computed. Differences in ``_WARN_KEYS``
-    (git hash, uncommitted changes, package version) only print a warning
-    prefixed with ``Warning:``; ``lammps_cmd`` and ``print_level`` are not
-    compared.
+    which is what such a run computed. A different git hash or package version
+    only prints a warning prefixed with ``Warning:``, and so do uncommitted
+    changes of the package source at the time of the restart, whatever the
+    manifest says. ``lammps_cmd`` and ``print_level`` are not compared.
 
     Parameters
     ----------
@@ -456,17 +486,26 @@ def _run_one_chain(
         ``chain``, ``estimator`` (list), ``n_hits``, ``n_computed``. The
         counters count cache entries, so every replica of an evaluation counts
         once.
+
+    Raises
+    ------
+    FileExistsError
+        If ``chain_{c:03d}.hdf5`` exists (results are never overwritten).
     """
     workdir = Path(workdir_str)
     config = config_from_settings(settings)
     cache_dir = workdir / "cache" / f"chain_{chain:03d}"
-    # each chain has its own cache so that processes never write to the same files;
-    # with one replica per level this is the plain cached forward model
+    # The sampler only sees `forward(N, theta) -> D`. Cache, replicas and the
+    # MD programs are behind this callable. Each chain has its own cache so that
+    # processes never write to the same files; with one replica per level this
+    # is the plain cached forward model.
     forward = ReplicatedForwardModel(
         lambda: make_inner_model(settings, cache_dir),
         cache_dir,
         dict(zip(config.molecules, config.replicas)),
     )
+    # one independent random number stream per chain, fixed by (seed, chain):
+    # a restart replays the chain with the same random numbers
     rng = np.random.default_rng([settings["seed"], chain])
 
     if config.print_level == 1:
@@ -687,6 +726,12 @@ def mfda_ncpu(args: argparse.Namespace) -> int:
     -------
     int
         Exit code ``0``.
+
+    Raises
+    ------
+    ValueError
+        If ``--molecules`` is missing or the number of replicas differs from
+        the number of levels.
     """
     # only the number goes to stdout so that it can be used in shell scripts
     print(required_cpus(args))

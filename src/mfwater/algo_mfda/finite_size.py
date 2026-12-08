@@ -1,5 +1,10 @@
 """Finite-size correction of the self-diffusion coefficient (Yeh and Hummer).
 
+Engine side (problem data). This module computes the corrections ``C_l`` of the
+SI. The sampler (:mod:`.engine`) does not call it: the corrections are computed
+once per run and enter the sampler as numbers in
+:attr:`~.engine.MFDAConfig.fs_corrections`.
+
 The diffusion coefficient from a periodic box of side ``L`` underestimates the
 infinite-system value by ``C = xi k_B T / (6 pi eta L)`` (Yeh and Hummer,
 J. Phys. Chem. B 108, 15873 (2004)). The MFDA likelihood adds ``C_k`` to the
@@ -7,7 +12,10 @@ simulated ``D`` of level ``k`` (see :func:`~.engine.log_likelihood`).
 
 Temperature and viscosity are the constant values of the msdiff call of paper I
 (:data:`mfwater.md.pipeline.PAPER_I_MSDIFF_ARGS`), so ``C_k`` depends on the
-molecule number but not on the force field parameters.
+molecule number but not on the force field parameters. The box length is taken
+from the function that also builds the simulation box
+(:func:`mfwater.md.system.calc_box_size`). These two imports are the only links
+of this module to the MD code.
 """
 
 from __future__ import annotations
@@ -24,7 +32,7 @@ FS_CORRECTIONS = ("yeh-hummer", "none")
 
 
 def yeh_hummer_correction(n_molecules: int, orthoboxy: bool) -> float:
-    """Finite-size correction ``C = xi k_B T / (6 pi eta L)`` of one level.
+    """Return the correction ``C = xi k_B T / (6 pi eta L)`` of one level.
 
     Parameters
     ----------
@@ -58,7 +66,7 @@ def yeh_hummer_correction(n_molecules: int, orthoboxy: bool) -> float:
 def resolve_fs_corrections(
     method: str, molecules: Sequence[int], orthoboxy: bool
 ) -> list[float]:
-    """Corrections ``C_k`` of all levels for the chosen method.
+    """Return the corrections ``C_k`` of all levels for the chosen method.
 
     Parameters
     ----------
