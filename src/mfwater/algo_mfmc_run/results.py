@@ -29,6 +29,7 @@ import numpy.typing as npt
 from .. import mfmc_core
 from ..algo_input import model_groups
 from ..md.cache import CachedForwardModel
+from ..mfmc_core import FloatArray
 from .sampling import Samples, read_samples
 
 #: The MD forward model returns D in 1e-9 m^2/s, paper I stores 1e-12 m^2/s:
@@ -36,8 +37,6 @@ from .sampling import Samples, read_samples
 D_SCALE = 1000.0
 D_UNIT = "1e-12 m^2/s"
 COST_UNIT = "core-s"
-
-type FloatArray = npt.NDArray[np.float64]
 
 
 @dataclass(frozen=True)

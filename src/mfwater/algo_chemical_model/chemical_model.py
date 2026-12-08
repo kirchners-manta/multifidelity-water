@@ -494,7 +494,7 @@ def _run_external(
 
 
 def setup_lammps_input(
-    input: str | Path, orthoboxy: bool, models_dir: str | Path = "models"
+    input_file: str | Path, orthoboxy: bool, models_dir: str | Path = "models"
 ) -> None:
     """
     Set up the LAMMPS input files for the MD simulation.
@@ -508,7 +508,7 @@ def setup_lammps_input(
 
     Parameters
     ----------
-    input : str | Path
+    input_file : str | Path
         The path to the hdf5 input file.
     orthoboxy : bool
         Whether to use OrthoBoXY-shaped boxes for the models.
@@ -528,7 +528,7 @@ def setup_lammps_input(
 
     head_dir = Path(models_dir)
 
-    with h5py.File(input, "r") as f:
+    with h5py.File(input_file, "r") as f:
         model_items = model_groups(f["models"])
         specs = [
             (name, int(mod.attrs["n_molecules"]), int(mod.attrs["n_evals"]))
