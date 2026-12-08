@@ -13,8 +13,8 @@ from typing import Any
 import numpy as np
 import pytest
 
+from mfwater import constants
 from mfwater.algo_chemical_model.chemical_model import calc_box_size
-from mfwater.argparser import constants
 from mfwater.md import cache as cache_mod
 from mfwater.md import pipeline
 from mfwater.md.cache import CachedForwardModel

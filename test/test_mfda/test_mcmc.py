@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from mfwater import constants
 from mfwater.algo_mfda.arguments import build_config, make_config
 from mfwater.algo_mfda.engine import (
     ChainResult,
@@ -18,7 +19,6 @@ from mfwater.algo_mfda.engine import (
     proposal_kernel,
     run_chain,
 )
-from mfwater.argparser import constants
 from mfwater.md.cache import CachedForwardModel
 from mfwater.md.forward_model import ForwardModel
 

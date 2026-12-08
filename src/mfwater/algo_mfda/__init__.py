@@ -34,7 +34,7 @@ Problem data
 ``problem.py``
     The experimental reference values, the prior mean and widths and the
     parameter subsets that can be calibrated. The numbers are defined in
-    ``mfwater.argparser.constants``.
+    ``mfwater.constants``.
 ``finite_size.py``
     The finite-size corrections ``C_l`` of the likelihood (Yeh and Hummer).
     The formula is mathematics; the module takes the temperature and the

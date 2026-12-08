@@ -5,9 +5,8 @@ SI lists the quantities that are fixed for a given calibration and therefore
 not passed between the algorithms. The numbers among them that do not depend
 on the command line are collected here, so that the sampler (:mod:`.engine`)
 and the code that builds its configuration (:mod:`.arguments`) read them from
-one place. The values themselves are defined in
-:mod:`mfwater.argparser.constants`, which the paper-I part of the package uses
-as well.
+one place. The values themselves are defined in :mod:`mfwater.constants`,
+which the paper-I part of the package uses as well.
 """
 
 from __future__ import annotations
@@ -16,7 +15,7 @@ from typing import Final
 
 import numpy as np
 
-from ..argparser import constants
+from .. import constants
 
 #: The ``alpha = 24`` experimental reference values ``D^exp_h`` of the
 #: self-diffusion coefficient of water at 25 degC in 1e-9 m^2/s. The likelihood

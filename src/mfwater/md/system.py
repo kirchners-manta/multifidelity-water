@@ -11,7 +11,7 @@ MFDA algorithm and the MFMC forward pipeline. They are re-exported from
 
 from __future__ import annotations
 
-from ..argparser import constants
+from .. import constants
 
 
 def calc_box_size(

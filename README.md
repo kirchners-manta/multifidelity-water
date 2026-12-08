@@ -550,7 +550,7 @@ Second, an MD simulation is itself stochastic, because packmol and LAMMPS need s
 |---|---|---|
 | `algo_mfda/engine.py` | engine | sampler (`MarkovChain`, `MultifidelityMCMC`, `ChemicalMH`, `AcceptanceProb`), likelihood, prior, proposal kernel, estimator of one chain, `MFDAConfig` |
 | `md/forward_model.py` | engine | interface `ForwardModel` of the forward model, without implementation |
-| `algo_mfda/problem.py` | problem data | reference values, prior mean and widths, parameter subsets of `--params`; the numbers are defined in `argparser/constants.py` |
+| `algo_mfda/problem.py` | problem data | reference values, prior mean and widths, parameter subsets of `--params`; the numbers are defined in `constants.py` |
 | `algo_mfda/finite_size.py` | problem data | finite-size corrections `C_l` (Yeh and Hummer); the module takes the temperature (298.15 K) and the viscosity (0.89e-3 Pa s) from the msdiff arguments in `md/pipeline.py` and the box length from `md/system.py`, and it resolves the name given with `--fs-correction` |
 | `algo_mfda/arguments.py` | technical | command-line arguments to `MFDAConfig` |
 | `algo_mfda/run_manager.py` | technical | run directory, manifest, restart check, running the chains at the same time, `mfda-ncpu`, `mfda-smoke` |

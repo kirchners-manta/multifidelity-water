@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..argparser import constants
+from .. import constants
 from .keys import derive_seeds, evaluation_key, key_hash
 
 

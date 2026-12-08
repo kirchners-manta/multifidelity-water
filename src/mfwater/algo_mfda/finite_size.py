@@ -33,7 +33,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 
-from ..argparser import constants
+from .. import constants
 from ..md.pipeline import PAPER_I_MSDIFF_ARGS
 from ..md.system import calc_box_size
 

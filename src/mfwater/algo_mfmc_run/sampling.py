@@ -17,8 +17,8 @@ import h5py
 import numpy as np
 import numpy.typing as npt
 
+from .. import constants
 from ..algo_chemical_model.chemical_model import sampl_lj_params, sampl_partial_charges
-from ..argparser import constants
 
 #: Paper-I seeds are drawn from ``[1, 100000)``.
 SEED_HIGH = 100000

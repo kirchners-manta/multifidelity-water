@@ -28,8 +28,8 @@ import h5py
 import numpy as np
 import numpy.typing as npt
 
+from .. import constants
 from ..algo_input import check_input_file, model_groups
-from ..argparser import constants
 from ..md.lammps_log import parse_lammps_log
 from ..md.system import calc_box_size, calc_cpus  # noqa: F401  (re-export)
 from ..msdiff_io import parse_msdiff_d_raw
