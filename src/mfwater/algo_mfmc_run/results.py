@@ -328,10 +328,19 @@ def write_calibration(f: h5py.File, cal: Calibration) -> None:
     f : h5py.File
         File opened for writing.
     cal : Calibration
-        Calibration data (``samples`` must not be None, otherwise the samples cannot
-        be stored and an ``AssertionError`` is raised).
+        Calibration data with its samples.
+
+    Raises
+    ------
+    ValueError
+        If ``cal.samples`` is None. This is the case for a calibration that was
+        read from a file without samples; the file format needs them.
     """
-    assert cal.samples is not None
+    if cal.samples is None:
+        raise ValueError(
+            f"The calibration ({cal.source}) has no samples and cannot be written "
+            "in paper-I format."
+        )
     models = f.create_group("models")
     models.attrs["n_models"] = len(cal.molecules)
     models.attrs["diffusion_unit"] = D_UNIT
