@@ -203,6 +203,45 @@ def test_stop_after_does_not_hide_replay_mismatch(tmp_path: Path) -> None:
         )
 
 
+def test_stop_after_lists_too_small_budget_with_replay_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A too small budget with a replayed file is NO ALLOCATION, not a crash."""
+    oms6 = FIXTURES / "oms_1e6" / "m6_e10_c_lj_oms.hdf5"
+    wd = tmp_path / "run"
+    assert (
+        console_entry_point(
+            paper_argv(
+                wd,
+                "--calibration-from",
+                str(CAL),
+                "--stop-after",
+                "calibration",
+                "--budgets",
+                "0.001",
+                "20",
+                "--replay-performance-from",
+                f"0.001={oms6}",
+            )
+        )
+        == 0
+    )
+    assert "NO ALLOCATION" in capsys.readouterr().out
+    # without stop_after the run stops, and the message names the replayed file
+    with pytest.raises(mfmc_core.BudgetTooSmallError, match="m6_e10_c_lj_oms.hdf5"):
+        console_entry_point(
+            paper_argv(
+                tmp_path / "run2",
+                "--calibration-from",
+                str(CAL),
+                "--budgets",
+                "0.001",
+                "--replay-performance-from",
+                f"0.001={oms6}",
+            )
+        )
+
+
 def test_restart_after_interruption(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

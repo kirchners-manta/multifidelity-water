@@ -707,11 +707,11 @@ def write_hdf5_once(path: Path, writer: Callable[[h5py.File], None]) -> bool:
     # A random name cannot collide with the leftover of a dead process or with a job
     # of another node that has the same process id on a shared file system.
     tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
-    with h5py.File(tmp, "x") as f:
-        writer(f)
-    with open(tmp, "rb") as written:
-        os.fsync(written.fileno())  # the data are on disk before the file is linked
     try:
+        with h5py.File(tmp, "x") as f:
+            writer(f)
+        with open(tmp, "rb") as written:
+            os.fsync(written.fileno())  # the data are on disk before the file is linked
         try:
             os.link(tmp, path)
             return True
@@ -726,7 +726,7 @@ def write_hdf5_once(path: Path, writer: Callable[[h5py.File], None]) -> bool:
                 ) from None
             return False
     finally:
-        tmp.unlink()  # only our own temporary file
+        tmp.unlink(missing_ok=True)  # only our own temporary file
 
 
 def write_json_once(path: Path, data: dict[str, Any]) -> bool:
@@ -751,11 +751,11 @@ def write_json_once(path: Path, data: dict[str, Any]) -> bool:
     """
     # random name: see write_hdf5_once
     tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
-    with open(tmp, "x", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, sort_keys=True)
-        f.flush()
-        os.fsync(f.fileno())
     try:
+        with open(tmp, "x", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, sort_keys=True)
+            f.flush()
+            os.fsync(f.fileno())
         try:
             os.link(tmp, path)
             return True
@@ -768,4 +768,4 @@ def write_json_once(path: Path, data: dict[str, Any]) -> bool:
                 ) from None
             return False
     finally:
-        tmp.unlink()
+        tmp.unlink(missing_ok=True)

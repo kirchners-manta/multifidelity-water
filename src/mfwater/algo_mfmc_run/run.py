@@ -627,7 +627,8 @@ def plan_budget(
     Raises
     ------
     BudgetTooSmallError
-        If no allocation is feasible for the budget.
+        If no allocation is feasible for the budget, also if a replayed performance
+        file is given for it and ``replay_use_oms_allocation`` is false.
     ValueError
         If a replayed performance file disagrees with the computed allocation without
         ``replay_use_oms_allocation``, or the allocation inputs are inconsistent.
@@ -661,13 +662,18 @@ def plan_budget(
                 f"n_evals={o_m.tolist()}"
             )
             if not cfg.replay_use_oms_allocation:
-                raise ValueError(
+                message = (
                     f"Budget {budget:g}: the replayed performance file differs from the "
                     f"allocation computed from this calibration.\n  {shown}\n  "
                     f"{replayed}\nTo evaluate the samples of the file with its own models "
                     "and n_evals, set replay_use_oms_allocation = true "
                     "(--replay-use-oms-allocation)."
                 )
+                # no computed allocation: the budget is too small, which stop_after
+                # lists as NO ALLOCATION; a mismatch with a computed one stays an error
+                if computed is None:
+                    raise mfmc_core.BudgetTooSmallError(message)
+                raise ValueError(message)
             print(
                 f"Budget {budget:g}: using models and n_evals of {oms_path} instead of "
                 f"the computed allocation.\n  {shown}\n  {replayed}"
