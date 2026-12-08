@@ -369,6 +369,63 @@ HELPER_ALGORITHMS: dict[str, str] = {
     "mfmc-jobscript": "mfmc-run",
 }
 
+#: Choices of ``--forward-model``.
+FORWARD_MODELS: list[str] = ["dummy", "md"]
+
+#: Algorithms that read ``--forward-model``. It has no default, because a forgotten
+#: option would silently run the stand-in and produce numbers that look like results.
+FORWARD_MODEL_ALGORITHMS: tuple[str, ...] = (
+    "markov-chain",
+    "mfmc-run",
+    "mfda-smoke",
+    "mfmc-jobscript",
+)
+
+#: Default ``--workdir`` of the algorithms that do not use ``DEFAULT_WORKDIR``.
+WORKDIR_DEFAULTS: dict[str, str] = {"mfmc-run": ".", "mfmc-jobscript": "."}
+
+#: Default ``--workdir`` of all other algorithms (``markov-chain`` and its helpers).
+DEFAULT_WORKDIR = "./mfda_run"
+
+
+def resolve_run_defaults(
+    p: argparse.ArgumentParser, args: argparse.Namespace
+) -> argparse.Namespace:
+    """Resolve the options of a run that depend on the algorithm.
+
+    ``--forward-model`` is required by the algorithms of `FORWARD_MODEL_ALGORITHMS`.
+    ``--workdir`` defaults to `WORKDIR_DEFAULTS` or `DEFAULT_WORKDIR`. Both are
+    resolved here, after the TOML file is merged, so that the manifest stores the
+    resolved values.
+
+    Parameters
+    ----------
+    p : argparse.ArgumentParser
+        Parser, used to report the error like an invalid command line.
+    args : argparse.Namespace
+        Parsed arguments, changed in place.
+
+    Returns
+    -------
+    argparse.Namespace
+        ``args`` with ``workdir`` set.
+
+    Raises
+    ------
+    SystemExit
+        If the algorithm needs ``--forward-model`` and it is neither on the command
+        line nor in the configuration file.
+    """
+    if args.algorithm in FORWARD_MODEL_ALGORITHMS and args.forward_model is None:
+        p.error(
+            f"'{args.algorithm}' needs --forward-model {{{','.join(FORWARD_MODELS)}}} "
+            "(or forward-model in the configuration file). There is no default, "
+            "because 'dummy' only returns stand-in numbers."
+        )
+    if args.workdir is None:
+        args.workdir = WORKDIR_DEFAULTS.get(args.algorithm, DEFAULT_WORKDIR)
+    return args
+
 
 def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
     """Create the MFWater command line parser.
@@ -586,16 +643,16 @@ def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
         "--forward-model",
         type=str,
         dest="forward_model",
-        choices=["dummy", "md"],
-        default="dummy",
-        help="R|Forward model of the Markov chain: 'dummy' (cheap stand-in) or 'md' (LAMMPS + TRAVIS + msdiff).",
+        choices=FORWARD_MODELS,
+        default=None,
+        help="R|Forward model: 'dummy' (cheap stand-in for tests, not a result) or 'md' (LAMMPS + TRAVIS + msdiff). Required by 'markov-chain', 'mfmc-run', 'mfda-smoke' and 'mfmc-jobscript', no default.",
     )
     p.add_argument(
         "--workdir",
         type=str,
         dest="workdir",
-        default="./mfda_run",
-        help="R|Run directory holding the manifest, the evaluation cache (and MD output) and the results.",
+        default=None,
+        help="R|Run directory holding the manifest, the evaluation cache (and MD output) and the results. If omitted: the current directory '.' for 'mfmc-run' and 'mfmc-jobscript', './mfda_run' for 'markov-chain' and its helpers.",
     )
     p.add_argument(
         "--chains",
@@ -812,6 +869,8 @@ def parse_args(
     because a silent override could start a run instead of the command meant.
     A helper of `HELPER_ALGORITHMS` given with ``-a`` is accepted together with
     the TOML of its run and then runs.
+    Afterwards `resolve_run_defaults` requires ``--forward-model`` where it is
+    used and sets the default ``--workdir``.
 
     Parameters
     ----------
@@ -830,12 +889,13 @@ def parse_args(
     SystemExit
         If the command line or the configuration file is invalid, or ``-a`` and
         the ``algorithm`` key name different algorithms (and ``-a`` is not a
-        helper of the one in the file).
+        helper of the one in the file), or ``--forward-model`` is missing where
+        the algorithm needs it.
     """
     args_list = list(sys.argv[1:] if argv is None else argv)
     args = p.parse_args(args_list)
     if args.config is None:
-        return args
+        return resolve_run_defaults(p, args)
 
     try:
         with open(args.config, "rb") as f:
@@ -855,4 +915,4 @@ def parse_args(
                 + "."
             )
         merged.algorithm = args.algorithm
-    return merged
+    return resolve_run_defaults(p, merged)

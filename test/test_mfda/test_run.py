@@ -20,6 +20,8 @@ from mfwater.md.dummy import DummyForwardModel
 BASE = [
     "-a",
     "markov-chain",
+    "--forward-model",
+    "dummy",
     "--models",
     "3",
     "--molecules",
@@ -354,7 +356,16 @@ def test_ncpu_counts_the_replicas(
 
 def test_smoke(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     args = parser().parse_args(
-        ["-a", "mfda-smoke", "--molecules", "32", "--workdir", str(tmp_path)]
+        [
+            "-a",
+            "mfda-smoke",
+            "--forward-model",
+            "dummy",
+            "--molecules",
+            "32",
+            "--workdir",
+            str(tmp_path),
+        ]
     )
     assert mfda_smoke(args) == 0
     assert "D = " in capsys.readouterr().out
@@ -458,7 +469,7 @@ def test_toml_options(tmp_path: Path) -> None:
 
     cfg = tmp_path / "run.toml"
     cfg.write_text(
-        'molecules = [64, 32]\nlikelihood-widths = [0.0, 0.05]\nfs-correction = "none"\n'
+        'forward-model = "dummy"\nmolecules = [64, 32]\nlikelihood-widths = [0.0, 0.05]\nfs-correction = "none"\n'
     )
     args = parse_args(parser(), ["-a", "markov-chain", "-c", str(cfg)])
     config = build_config(args)
