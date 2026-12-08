@@ -45,6 +45,7 @@ import json
 import os
 import subprocess
 import time
+import uuid
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
@@ -523,8 +524,12 @@ def _run_one_chain(
     result = run_chain(config, forward, rng, settings["seed"])
 
     final = workdir / f"chain_{chain:03d}.hdf5"
-    tmp = workdir / f".chain_{chain:03d}.{os.getpid()}.tmp.hdf5"
+    # A random name cannot collide with the leftover of a dead process or with a
+    # process of another node that has the same id on a shared file system.
+    tmp = workdir / f".chain_{chain:03d}.{uuid.uuid4().hex}.tmp.hdf5"
     write_results(tmp, result, config, {**settings, "chain": chain})
+    with open(tmp, "rb") as written:
+        os.fsync(written.fileno())  # the data are on disk before the file is linked
     try:
         # os.link fails if the final file exists: results are never overwritten
         os.link(tmp, final)

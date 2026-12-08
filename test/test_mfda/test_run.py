@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 import h5py
@@ -253,6 +254,21 @@ def test_restart_without_seed_uses_manifest_seed(tmp_path: Path) -> None:
     seed = json.loads((wd / "manifest.json").read_text())["seed"]
     _, settings, restart = run_manager.prepare_run(args)
     assert restart and settings["seed"] == seed
+
+
+def test_chain_file_ignores_leftover_of_same_process_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A leftover temporary file of a dead process with our id does not block us."""
+    monkeypatch.setattr(os, "getpid", lambda: 4242)
+    wd = tmp_path / "run"
+    wd.mkdir()
+    leftover = wd / ".chain_000.4242.tmp.hdf5"
+    leftover.write_text("garbage")
+    assert markov_chain_eval(make_args(wd)) == 0
+    assert (wd / "chain_000.hdf5").exists()
+    assert leftover.read_text() == "garbage"
+    assert [p.name for p in wd.glob(".chain_*")] == [leftover.name]
 
 
 def test_two_chains(tmp_path: Path) -> None:
