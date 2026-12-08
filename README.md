@@ -556,7 +556,6 @@ Second, an MD simulation is itself stochastic, because packmol and LAMMPS need s
 | `algo_mfda/run_manager.py` | technical | run directory, manifest, restart check, running the chains at the same time, `mfda-ncpu`, `mfda-smoke` |
 | `algo_mfda/result_files.py` | technical | HDF5 file of a chain and summary file, with the mean and the standard deviation of the chain estimators |
 | `algo_mfda/jobscript.py` | technical | job script for a cluster (`mfda-jobscript`) |
-| `algo_mfda/cache.py`, `forward_model.py`, `md_pipeline.py` | technical | old import paths of names that moved to `md/`; no logic |
 | `md/pipeline.py` | technical | `MDForwardModel`: fftool, packmol, LAMMPS, TRAVIS, msdiff; restart of an interrupted simulation |
 | `md/protocol.py`, `md/system.py`, `md/lammps_log.py` | technical | run lengths and analysis settings; box size and number of CPUs; cost of a simulation |
 | `md/keys.py` | technical | key, hash (directory name) and seeds of an evaluation |
@@ -567,7 +566,7 @@ Second, an MD simulation is itself stochastic, because packmol and LAMMPS need s
 
 The two modules of the problem data contain mathematics that enters the sampler as numbers. They are not counted as engine because they depend on other parts of the package, as the table states.
 
-Three module paths changed when the code was divided in this way: `mfwater.algo_mfda.multifidelity_mcmc` is now `mfwater.algo_mfda.engine`; the content of `mfwater.algo_mfda.markov_chain` is now in `engine` (`ChainResult`, `run_chain`), `arguments` (the functions that build the configuration) and `result_files` (`write_results`); and the keys, hashes, seeds and the dummy model moved from `mfwater.md.forward_model` to `mfwater.md.keys` and `mfwater.md.dummy`.
+Module paths changed when the code was divided in this way. First, `mfwater.algo_mfda.multifidelity_mcmc` is now `mfwater.algo_mfda.engine`. Second, the content of `mfwater.algo_mfda.markov_chain` is now in `engine` (`ChainResult`, `run_chain`), `arguments` (the functions that build the configuration) and `result_files` (`write_results`). Third, the keys, hashes, seeds and the dummy model moved from `mfwater.md.forward_model` to `mfwater.md.keys` and `mfwater.md.dummy`. Fourth, the modules `cache`, `forward_model` and `md_pipeline` of `mfwater.algo_mfda` were removed. They contained no code of their own and only made names of `mfwater.md` available under their old paths. `CachedForwardModel` is now imported from `mfwater.md.cache`, the interface `ForwardModel` from `mfwater.md.forward_model`, and `MDForwardModel` with the other functions of the MD pipeline from `mfwater.md.pipeline`.
 
 ### mfmc-run
 The whole paper-I forward workflow in one resumable command (`mfwater -a mfmc-run -c run.toml`), meant for SLURM jobs that are simply resubmitted to continue, like `markov-chain`.

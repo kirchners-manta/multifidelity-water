@@ -9,7 +9,6 @@ import numpy as np
 import pytest
 
 from mfwater.algo_mfda.arguments import build_config, make_config
-from mfwater.algo_mfda.cache import CachedForwardModel
 from mfwater.algo_mfda.engine import (
     ChainResult,
     MFDAConfig,
@@ -19,8 +18,9 @@ from mfwater.algo_mfda.engine import (
     proposal_kernel,
     run_chain,
 )
-from mfwater.algo_mfda.forward_model import ForwardModel
 from mfwater.argparser import constants
+from mfwater.md.cache import CachedForwardModel
+from mfwater.md.forward_model import ForwardModel
 
 
 def toy_forward(n: int, theta: np.ndarray) -> float:

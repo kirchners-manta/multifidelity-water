@@ -12,9 +12,9 @@ import pytest
 
 from mfwater.algo_mfda import run_manager
 from mfwater.algo_mfda.arguments import build_config
-from mfwater.algo_mfda.forward_model import DummyForwardModel
 from mfwater.algo_mfda.run_manager import markov_chain_eval, mfda_smoke
 from mfwater.argparser import parser
+from mfwater.md.dummy import DummyForwardModel
 
 BASE = [
     "-a",

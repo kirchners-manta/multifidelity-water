@@ -1,9 +1,7 @@
 """Shared MD layer: forward model, evaluation cache and MD pipeline.
 
 Used by the MFDA algorithm (``algo_mfda``) and by the MFMC forward pipeline
-(``algo_mfmc_run``). The modules
-``mfwater.algo_mfda.{forward_model,cache,md_pipeline}`` re-export the names
-defined here, so that older import paths keep working.
+(``algo_mfmc_run``).
 
 The sampling algorithm of ``algo_mfda`` sees this package through one
 interface only:

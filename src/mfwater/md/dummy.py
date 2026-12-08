@@ -69,23 +69,3 @@ class DummyForwardModel:
                 scale=constants.TARGET_DIFFUSION_COEFFICIENT.std(),
             )
         )
-
-
-def forward_model_dummy(n_molecules: int, parameters: np.ndarray) -> float:
-    """Dummy forward model (thin wrapper around :class:`DummyForwardModel`).
-
-    Kept for backward compatibility with code that imports it.
-
-    Parameters
-    ----------
-    n_molecules : int
-        Number of molecules in the system for the given fidelity level.
-    parameters : np.ndarray
-        Parameter sample ``(epsilon_OO, sigma_OO, q_O)``.
-
-    Returns
-    -------
-    float
-        Dummy diffusion coefficient in 1e-9 m^2/s, deterministic in the input.
-    """
-    return DummyForwardModel()(n_molecules, parameters)

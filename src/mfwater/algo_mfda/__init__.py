@@ -56,9 +56,6 @@ Technical side
     mathematics on the technical side.
 ``jobscript.py``
     Batch job script for a cluster.
-``cache.py``, ``forward_model.py``, ``md_pipeline.py``
-    Old import paths of names that moved to :mod:`mfwater.md`. They contain
-    no logic and the package does not use them.
 
 A ``markov-chain`` run
 ----------------------
