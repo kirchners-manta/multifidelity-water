@@ -12,9 +12,9 @@ import numpy as np
 import pytest
 
 from mfwater.md.cache import CachedForwardModel
-from mfwater.md.forward_model import (
+from mfwater.md.dummy import DummyForwardModel
+from mfwater.md.keys import (
     MAX_SEED,
-    DummyForwardModel,
     derive_seeds,
     evaluation_key,
     replica_seeds,

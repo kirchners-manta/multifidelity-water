@@ -16,7 +16,7 @@ from pathlib import Path
 import h5py
 
 from ..algo_input import model_groups
-from ..algo_mfda.markov_chain import as_int_list
+from ..algo_mfda.arguments import as_int_list
 from ..md.protocol import PROTOCOLS
 from ..md.system import calc_cpus
 

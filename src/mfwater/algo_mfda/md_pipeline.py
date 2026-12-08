@@ -1,6 +1,7 @@
 """Backward-compatible import path of :mod:`mfwater.md.pipeline`.
 
-The implementation moved to the shared MD layer; everything is re-exported here.
+Technical side, no logic. The implementation moved to the shared MD layer;
+everything is re-exported here. The package itself does not import this module.
 ``shutil`` and ``subprocess`` are imported because tests patch
 ``mfwater.algo_mfda.md_pipeline.shutil.which`` and ``...subprocess.run`` (the same
 module objects that :mod:`mfwater.md.pipeline` uses).

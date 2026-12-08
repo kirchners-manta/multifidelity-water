@@ -1,5 +1,7 @@
 """MD protocols: run lengths, output intervals and analysis settings.
 
+Technical side. ``markov-chain`` always uses the protocol ``mfda``.
+
 A protocol bundles everything that defines *what* one MD evaluation computes,
 independent of the algorithm that asks for it. Three protocols are registered:
 
@@ -112,11 +114,16 @@ class MDProtocol:
     def validate_template(self) -> None:
         """Check that the LAMMPS template agrees with the numbers of the protocol.
 
+        The ``minimize`` caps, the two ``dump`` commands and the two ``run``
+        commands must agree with the protocol. With ``restart_every`` the
+        template needs one ``restart`` command with this interval and
+        ``run ... upto``; without it, no ``restart`` command and plain
+        ``run <duration>`` commands.
+
         Raises
         ------
         RuntimeError
-            If the template lacks the ``minimize``, ``restart``, ``dump`` or
-            ``run ... upto`` commands or any of them disagrees with the protocol.
+            If a command is missing or disagrees with the protocol.
         """
         cmds = [
             line.split("#")[0].split()
@@ -232,7 +239,8 @@ def get_protocol(protocol: str | MDProtocol) -> MDProtocol:
     Parameters
     ----------
     protocol : str | MDProtocol
-        Registered name (``"mfda"``, ``"paper1"``) or a protocol object. An
+        Registered name (``"mfda"``, ``"paper1"`` or ``"paper1-exact"``) or a
+        protocol object. An
         object is returned unchanged; its name must not clash with a registered
         protocol of different content (the name is part of the cache key).
 

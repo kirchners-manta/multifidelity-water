@@ -18,7 +18,7 @@ from typing import Any
 import numpy as np
 
 from ..argparser import constants
-from ..md.forward_model import derive_seeds, evaluation_key
+from ..md.keys import derive_seeds, evaluation_key
 from ..md.protocol import MDProtocol, get_protocol
 from ..md.system import calc_cpus
 

@@ -11,7 +11,7 @@ import pytest
 
 from mfwater.md import pipeline
 from mfwater.md.cache import CachedForwardModel
-from mfwater.md.forward_model import (
+from mfwater.md.keys import (
     MAX_SEED,
     derive_seeds,
     evaluation_key,
