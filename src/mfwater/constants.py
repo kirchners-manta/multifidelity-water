@@ -1,4 +1,4 @@
-"""Project-wide constants for MFWater.
+"""Physical constants and reference data of MFWater.
 
 Natural constants, the OPC3 water model parameters, the widths of the parameter noise of
 the multifidelity setup, the OrthoBoXY box ratio and the experimental reference values

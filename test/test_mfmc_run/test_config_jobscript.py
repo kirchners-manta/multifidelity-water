@@ -11,11 +11,12 @@ import h5py
 import numpy as np
 import pytest
 
+from mfwater import constants
 from mfwater.algo_mfda.jobscript import load_profile, render_jobscript
 from mfwater.algo_mfmc_run.config import budget_label, build_config
 from mfwater.algo_mfmc_run.results import write_hdf5_once, write_json_once
 from mfwater.algo_mfmc_run.sampling import draw_samples, read_samples
-from mfwater.argparser import constants, parse_args, parser
+from mfwater.argparser import parse_args, parser
 from mfwater.cli import console_entry_point
 
 DATA = Path(__file__).parents[1] / "data"

@@ -13,9 +13,9 @@ import pytest
 
 from mfwater.algo_mfda import run_manager
 from mfwater.algo_mfda.arguments import build_config
-from mfwater.algo_mfda.forward_model import DummyForwardModel
 from mfwater.algo_mfda.run_manager import markov_chain_eval, mfda_smoke
 from mfwater.argparser import parser
+from mfwater.md.dummy import DummyForwardModel
 
 BASE = [
     "-a",
@@ -205,7 +205,7 @@ def test_dirty_tree_warns(
 ) -> None:
     wd = tmp_path / "run"
     markov_chain_eval(make_args(wd))
-    monkeypatch.setattr(run_manager, "_git_dirty", lambda: True)
+    monkeypatch.setattr(run_manager, "git_dirty", lambda: True)
     capsys.readouterr()
     run_manager.prepare_run(make_args(wd, "-o", "other.hdf5"))
     assert "Warning: the package source has uncommitted changes" in (

@@ -550,13 +550,12 @@ Second, an MD simulation is itself stochastic, because packmol and LAMMPS need s
 |---|---|---|
 | `algo_mfda/engine.py` | engine | sampler (`MarkovChain`, `MultifidelityMCMC`, `ChemicalMH`, `AcceptanceProb`), likelihood, prior, proposal kernel, estimator of one chain, `MFDAConfig` |
 | `md/forward_model.py` | engine | interface `ForwardModel` of the forward model, without implementation |
-| `algo_mfda/problem.py` | problem data | reference values, prior mean and widths, parameter subsets of `--params`; the numbers are defined in `argparser/constants.py` |
+| `algo_mfda/problem.py` | problem data | reference values, prior mean and widths, parameter subsets of `--params`; the numbers are defined in `constants.py` |
 | `algo_mfda/finite_size.py` | problem data | finite-size corrections `C_l` (Yeh and Hummer); the module takes the temperature (298.15 K) and the viscosity (0.89e-3 Pa s) from the msdiff arguments in `md/pipeline.py` and the box length from `md/system.py`, and it resolves the name given with `--fs-correction` |
 | `algo_mfda/arguments.py` | technical | command-line arguments to `MFDAConfig` |
 | `algo_mfda/run_manager.py` | technical | run directory, manifest, restart check, running the chains at the same time, `mfda-ncpu`, `mfda-smoke` |
 | `algo_mfda/result_files.py` | technical | HDF5 file of a chain and summary file, with the mean and the standard deviation of the chain estimators |
 | `algo_mfda/jobscript.py` | technical | job script for a cluster (`mfda-jobscript`) |
-| `algo_mfda/cache.py`, `forward_model.py`, `md_pipeline.py` | technical | old import paths of names that moved to `md/`; no logic |
 | `md/pipeline.py` | technical | `MDForwardModel`: fftool, packmol, LAMMPS, TRAVIS, msdiff; restart of an interrupted simulation |
 | `md/protocol.py`, `md/system.py`, `md/lammps_log.py` | technical | run lengths and analysis settings; box size and number of CPUs; cost of a simulation |
 | `md/keys.py` | technical | key, hash (directory name) and seeds of an evaluation |
@@ -567,7 +566,7 @@ Second, an MD simulation is itself stochastic, because packmol and LAMMPS need s
 
 The two modules of the problem data contain mathematics that enters the sampler as numbers. They are not counted as engine because they depend on other parts of the package, as the table states.
 
-Three module paths changed when the code was divided in this way: `mfwater.algo_mfda.multifidelity_mcmc` is now `mfwater.algo_mfda.engine`; the content of `mfwater.algo_mfda.markov_chain` is now in `engine` (`ChainResult`, `run_chain`), `arguments` (the functions that build the configuration) and `result_files` (`write_results`); and the keys, hashes, seeds and the dummy model moved from `mfwater.md.forward_model` to `mfwater.md.keys` and `mfwater.md.dummy`.
+Module paths changed when the code was divided in this way. First, `mfwater.algo_mfda.multifidelity_mcmc` is now `mfwater.algo_mfda.engine`. Second, the content of `mfwater.algo_mfda.markov_chain` is now in `engine` (`ChainResult`, `run_chain`), `arguments` (the functions that build the configuration) and `result_files` (`write_results`). Third, the keys, hashes, seeds and the dummy model moved from `mfwater.md.forward_model` to `mfwater.md.keys` and `mfwater.md.dummy`. Fourth, the modules `cache`, `forward_model` and `md_pipeline` of `mfwater.algo_mfda` were removed. They contained no code of their own and only made names of `mfwater.md` available under their old paths. `CachedForwardModel` is now imported from `mfwater.md.cache`, the interface `ForwardModel` from `mfwater.md.forward_model`, and `MDForwardModel` with the other functions of the MD pipeline from `mfwater.md.pipeline`.
 
 ### mfmc-run
 The whole paper-I forward workflow in one resumable command (`mfwater -a mfmc-run -c run.toml`), meant for SLURM jobs that are simply resubmitted to continue, like `markov-chain`.
@@ -643,7 +642,9 @@ ncpu_override = {1024 = 6, 512 = 4, 256 = 2, 128 = 2, 64 = 1, 32 = 1}
 ## Notes
 The generation of input files for LAMMPS involves external software, namely [fftool](https://github.com/paduagroup/fftool) and [packmol](https://m3g.github.io/packmol/).
 After completion of the MD simulation, the diffusion coefficient of water is calculated externally, using [TRAVIS](http://www.travis-analyzer.de/) and [msdiff](https://github.com/kirchners-manta/msdiff).
-For the sake of simplicity, the execution of these programs is not included in the code.
+Which of these programs the code runs itself depends on the algorithm.
+In the step-by-step procedure of paper I, `chemmodel-prep` runs fftool and packmol, whereas the user runs LAMMPS, TRAVIS and msdiff, and `chemmodel-post` then reads the output files of LAMMPS and msdiff.
+In contrast, `markov-chain` and `mfda-smoke` with `--forward-model md`, and `mfmc-run` with `forward_model = "md"`, run fftool, packmol, LAMMPS, TRAVIS and msdiff themselves, so all five programs must be installed.
 
 
 ## Reference

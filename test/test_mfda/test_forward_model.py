@@ -13,19 +13,15 @@ from typing import Any
 import numpy as np
 import pytest
 
+from mfwater import constants
 from mfwater.algo_chemical_model.chemical_model import calc_box_size
-from mfwater.algo_mfda import cache as cache_mod
-from mfwater.algo_mfda import md_pipeline
-from mfwater.algo_mfda.cache import CachedForwardModel
-from mfwater.algo_mfda.forward_model import (
-    MAX_SEED,
-    DummyForwardModel,
-    derive_seeds,
-    evaluation_key,
-    key_hash,
-)
-from mfwater.algo_mfda.md_pipeline import MDForwardModel, parse_msdiff_output
-from mfwater.argparser import constants
+from mfwater.md import cache as cache_mod
+from mfwater.md import pipeline
+from mfwater.md.cache import CachedForwardModel
+from mfwater.md.dummy import DummyForwardModel
+from mfwater.md.keys import MAX_SEED, derive_seeds, evaluation_key, key_hash
+from mfwater.md.pipeline import MDForwardModel, parse_msdiff_output
+from mfwater.md.protocol import MFDA_PROTOCOL
 
 THETA = np.array([0.1634, 3.17427, -0.8952])
 
@@ -194,8 +190,8 @@ def make_fake_run(
 @pytest.fixture
 def fake_md(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
     calls: list[Any] = []
-    monkeypatch.setattr(md_pipeline.shutil, "which", lambda p: f"/usr/bin/{p}")
-    monkeypatch.setattr(md_pipeline.subprocess, "run", make_fake_run(calls))
+    monkeypatch.setattr(pipeline.shutil, "which", lambda p: f"/usr/bin/{p}")
+    monkeypatch.setattr(pipeline.subprocess, "run", make_fake_run(calls))
     return calls
 
 
@@ -253,13 +249,13 @@ def test_input_lmp_parameters(tmp_path: Path, fake_md: list[Any]) -> None:
 def test_interrupted_attempt_untouched(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(md_pipeline.shutil, "which", lambda p: f"/usr/bin/{p}")
+    monkeypatch.setattr(pipeline.shutil, "which", lambda p: f"/usr/bin/{p}")
     calls: list[Any] = []
     model = MDForwardModel(tmp_path)
 
     # first attempt: LAMMPS fails, leaving files behind
     monkeypatch.setattr(
-        md_pipeline.subprocess, "run", make_fake_run(calls, fail_on="mpirun")
+        pipeline.subprocess, "run", make_fake_run(calls, fail_on="mpirun")
     )
     with pytest.raises(RuntimeError, match="mpirun"):
         model(100, THETA)
@@ -270,7 +266,7 @@ def test_interrupted_attempt_untouched(
     snapshot = sorted(p.name for p in (first / "siminp").iterdir())
 
     # second attempt works and uses a new directory
-    monkeypatch.setattr(md_pipeline.subprocess, "run", make_fake_run(calls))
+    monkeypatch.setattr(pipeline.subprocess, "run", make_fake_run(calls))
     d = model(100, THETA)
     assert d == pytest.approx(2.5)
     assert model.last_attempt_dir == first.parent / "attempt_2"
@@ -293,7 +289,7 @@ def test_missing_program(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, missing: str
 ) -> None:
     monkeypatch.setattr(
-        md_pipeline.shutil, "which", lambda p: None if p == missing else f"/bin/{p}"
+        pipeline.shutil, "which", lambda p: None if p == missing else f"/bin/{p}"
     )
     with pytest.raises(RuntimeError, match=missing):
         MDForwardModel(tmp_path)(100, THETA)
@@ -318,7 +314,7 @@ def test_parse_msdiff_new_format(tmp_path: Path) -> None:
 def test_stray_fit_file_ignored(tmp_path: Path) -> None:
     (tmp_path / "msd_H2O_#2.csv").write_text("msd")
     (tmp_path / "msd_H2O_#2_fit.csv").write_text("fit")
-    assert md_pipeline.find_travis_msd_file(tmp_path).name == "msd_H2O_#2.csv"
+    assert pipeline.find_travis_msd_file(tmp_path).name == "msd_H2O_#2.csv"
     assert (tmp_path / "msd_H2O_#2_fit.csv").read_text() == "fit"
 
 
@@ -330,10 +326,8 @@ def test_travis_serial_and_log(tmp_path: Path, fake_md: list[Any]) -> None:
 
 
 def test_missing_travis_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(md_pipeline.shutil, "which", lambda p: f"/bin/{p}")
-    monkeypatch.setattr(
-        md_pipeline.subprocess, "run", make_fake_run([], travis_files=())
-    )
+    monkeypatch.setattr(pipeline.shutil, "which", lambda p: f"/bin/{p}")
+    monkeypatch.setattr(pipeline.subprocess, "run", make_fake_run([], travis_files=()))
     with pytest.raises(RuntimeError, match="msd_H2O"):
         MDForwardModel(tmp_path)(100, THETA)
 
@@ -342,8 +336,8 @@ def test_custom_lammps_cmd_and_msdiff_args(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls: list[Any] = []
-    monkeypatch.setattr(md_pipeline.shutil, "which", lambda p: f"/bin/{p}")
-    monkeypatch.setattr(md_pipeline.subprocess, "run", make_fake_run(calls))
+    monkeypatch.setattr(pipeline.shutil, "which", lambda p: f"/bin/{p}")
+    monkeypatch.setattr(pipeline.subprocess, "run", make_fake_run(calls))
     model = MDForwardModel(
         tmp_path,
         lammps_cmd="mpirun --bind-to none -np {ncpu} lmp -i {input}",
@@ -365,8 +359,8 @@ def _orthoboxy_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **kwargs: Any
 ) -> tuple[MDForwardModel, list[Any]]:
     calls: list[Any] = []
-    monkeypatch.setattr(md_pipeline.shutil, "which", lambda p: f"/bin/{p}")
-    monkeypatch.setattr(md_pipeline.subprocess, "run", make_fake_run(calls, **kwargs))
+    monkeypatch.setattr(pipeline.shutil, "which", lambda p: f"/bin/{p}")
+    monkeypatch.setattr(pipeline.subprocess, "run", make_fake_run(calls, **kwargs))
     return MDForwardModel(tmp_path, orthoboxy=True), calls
 
 
@@ -415,20 +409,21 @@ def test_orthoboxy_travis_input_is_patched_copy(
     model(100, THETA)
     assert model.last_attempt_dir is not None
     used = (model.last_attempt_dir / "msd" / "travis_input_msd.txt").read_text()
-    template = md_pipeline.TEMPLATE_DIR / "travis_input_msd_orthoboxy.txt"
+    template = pipeline.TEMPLATE_DIR / "travis_input_msd_orthoboxy.txt"
     diff = _diff_lines(used, template)
     # only the two depth answers and the frame count change: 1000 frames, 30 %
     assert sorted(n for _, n in diff.values()) == ["1000", "300", "300"]
     lines = used.split("\n")
     for i in diff:
         assert lines[i - 1].startswith("!")
-    assert md_pipeline.PRODUCTION_FRAMES == 1000
-    assert md_pipeline.MSD_CORRELATION_DEPTH == 300
+    production_steps = MFDA_PROTOCOL.prod_end_step - MFDA_PROTOCOL.eq_end_step
+    assert production_steps // MFDA_PROTOCOL.dump_every == 1000
+    assert MFDA_PROTOCOL.travis_depth == 300
     # start frame answer untouched (blank = default 1); two MSD observations kept
     k = next(i for i, ln in enumerate(lines) if "frame to start" in ln)
     assert lines[k + 1] == ""
     assert "Add another observation (y/n)? [no] \ny\n" in used
-    assert used != (md_pipeline.TEMPLATE_DIR / "travis_input_msd.txt").read_text()
+    assert used != (pipeline.TEMPLATE_DIR / "travis_input_msd.txt").read_text()
 
 
 def test_cubic_travis_input_is_patched_copy(tmp_path: Path, fake_md: list[Any]) -> None:
@@ -436,7 +431,7 @@ def test_cubic_travis_input_is_patched_copy(tmp_path: Path, fake_md: list[Any]) 
     model(100, THETA)
     assert model.last_attempt_dir is not None
     used = (model.last_attempt_dir / "msd" / "travis_input_msd.txt").read_text()
-    template = md_pipeline.TEMPLATE_DIR / "travis_input_msd.txt"
+    template = pipeline.TEMPLATE_DIR / "travis_input_msd.txt"
     diff = _diff_lines(used, template)
     assert sorted(n for _, n in diff.values()) == ["1000", "300"]
     assert {o for o, _ in diff.values()} == {"600", "2000"}
@@ -446,17 +441,17 @@ def test_cubic_travis_input_is_patched_copy(tmp_path: Path, fake_md: list[Any]) 
 
 
 def test_patch_travis_input_missing_prompt() -> None:
-    template = (md_pipeline.TEMPLATE_DIR / "travis_input_msd.txt").read_text()
+    template = (pipeline.TEMPLATE_DIR / "travis_input_msd.txt").read_text()
     with pytest.raises(ValueError, match="frames to read"):
-        md_pipeline.patch_travis_input(template.replace("How many trajectory", "X"))
+        pipeline.patch_travis_input(template.replace("How many trajectory", "X"))
     with pytest.raises(ValueError, match="correlation depth"):
-        md_pipeline.patch_travis_input(template.replace("correlation depth", "X"))
+        pipeline.patch_travis_input(template.replace("correlation depth", "X"))
 
 
 def test_shared_travis_templates_unchanged(tmp_path: Path, fake_md: list[Any]) -> None:
     paths = [
-        md_pipeline.TEMPLATE_DIR / "travis_input_msd.txt",
-        md_pipeline.TEMPLATE_DIR / "travis_input_msd_orthoboxy.txt",
+        pipeline.TEMPLATE_DIR / "travis_input_msd.txt",
+        pipeline.TEMPLATE_DIR / "travis_input_msd_orthoboxy.txt",
     ]
     before = [p.read_bytes() for p in paths]
     MDForwardModel(tmp_path)(100, THETA)
@@ -509,7 +504,7 @@ def test_parse_msdiff_rejects_unknown_unit(tmp_path: Path) -> None:
 
 
 # ------------------------------------------------- restart of interrupted runs
-EQ, PROD_END = md_pipeline.EQ_END_STEP, md_pipeline.PROD_END_STEP
+EQ, PROD_END = MFDA_PROTOCOL.eq_end_step, MFDA_PROTOCOL.prod_end_step
 
 
 def traj_text(steps: range, tag: str, n_atoms: int = 2) -> str:
@@ -527,7 +522,7 @@ def traj_text(steps: range, tag: str, n_atoms: int = 2) -> str:
 
 def tags_by_step(path: Path) -> dict[int, str]:
     """Map timestep -> tag of a synthetic trajectory."""
-    return {s: lines[9].split()[2] for s, lines in md_pipeline.iter_frames(path)}
+    return {s: lines[9].split()[2] for s, lines in pipeline.iter_frames(path)}
 
 
 def interrupted_lammps(
@@ -562,7 +557,7 @@ def snapshot(attempt: Path) -> dict[str, str]:
 
 
 def test_template_matches_protocol() -> None:
-    text = md_pipeline.MFDA_INPUT_TEMPLATE.read_text()
+    text = MFDA_PROTOCOL.lammps_template.read_text()
     assert "restart 100000 restart.*" in text
     assert f"run {EQ} upto" in text and f"run {PROD_END} upto" in text
     assert (EQ, PROD_END) == (250_000, 1_250_000)
@@ -570,7 +565,7 @@ def test_template_matches_protocol() -> None:
     assert "write_data data.after_eq.lmp" in text
     assert "write_data data.after_prod.lmp" in text
     # paper-I protocol otherwise unchanged: every other command line is identical
-    paper = (md_pipeline.TEMPLATE_DIR / "input.lmp").read_text().splitlines()
+    paper = (pipeline.TEMPLATE_DIR / "input.lmp").read_text().splitlines()
     new = text.splitlines()
     cmds = lambda ls: [  # noqa: E731
         ln.split("#")[0].strip() for ln in ls if ln.split("#")[0].strip()
@@ -586,7 +581,7 @@ def test_template_matches_protocol() -> None:
 
 def test_resume_input_equilibration_stage(tmp_path: Path) -> None:
     out = tmp_path / "input_resume.lmp"
-    md_pipeline.write_resume_input(out, tmp_path / "restart.100000", 100000)
+    pipeline.write_resume_input(out, tmp_path / "restart.100000", 100000)
     text = out.read_text()
     assert f'read_restart "{(tmp_path / "restart.100000").resolve()}"' in text
     assert "fix fTHERMO all nvt temp ${vTK} ${vTK} 100" in text  # same ID and style
@@ -599,7 +594,7 @@ def test_resume_input_equilibration_stage(tmp_path: Path) -> None:
             forbidden
         )
     # every re-specified setting is the one of the template
-    template = md_pipeline.MFDA_INPUT_TEMPLATE.read_text().splitlines()
+    template = MFDA_PROTOCOL.lammps_template.read_text().splitlines()
     for ln in text.splitlines():
         if ln.startswith(("fix ", "kspace_style", "neighbor", "timestep", "thermo")):
             assert ln in template, ln
@@ -607,13 +602,13 @@ def test_resume_input_equilibration_stage(tmp_path: Path) -> None:
 
 def test_resume_input_production_stage(tmp_path: Path) -> None:
     out = tmp_path / "input_resume.lmp"
-    md_pipeline.write_resume_input(out, tmp_path / "restart.300000", 300_000)
+    pipeline.write_resume_input(out, tmp_path / "restart.300000", 300_000)
     text = out.read_text()
     assert "dump dEQUI" not in text and f"run {EQ} upto" not in text
     assert f"run {PROD_END} upto" in text
     assert "data.after_eq" not in text
     with pytest.raises(ValueError):
-        md_pipeline.write_resume_input(out, tmp_path / f"restart.{PROD_END}", PROD_END)
+        pipeline.write_resume_input(out, tmp_path / f"restart.{PROD_END}", PROD_END)
 
 
 def test_fresh_start_without_restart_files(tmp_path: Path, fake_md: list[Any]) -> None:
@@ -623,7 +618,7 @@ def test_fresh_start_without_restart_files(tmp_path: Path, fake_md: list[Any]) -
     attempt = model.last_attempt_dir
     assert attempt is not None
     assert not (attempt / "resume_from.txt").exists()
-    assert not (attempt / "msd" / md_pipeline.COMBINED_TRAJECTORY).exists()
+    assert not (attempt / "msd" / pipeline.COMBINED_TRAJECTORY).exists()
     # without interruption TRAVIS reads the LAMMPS trajectory directly
     travis = next(c for c in fake_md if c[0][0] == "travis")
     assert travis[0][-1] == "../simout/prod.lammpstrj"
@@ -635,14 +630,14 @@ def test_fresh_start_without_restart_files(tmp_path: Path, fake_md: list[Any]) -
 def test_restart_chain_of_three_attempts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(md_pipeline.shutil, "which", lambda p: f"/usr/bin/{p}")
+    monkeypatch.setattr(pipeline.shutil, "which", lambda p: f"/usr/bin/{p}")
     calls: list[Any] = []
     seen: list[str] = []
     model = MDForwardModel(tmp_path)
 
     def run(hook: Callable[[list[str], Path], None]) -> None:
         monkeypatch.setattr(
-            md_pipeline.subprocess,
+            pipeline.subprocess,
             "run",
             make_fake_run(calls, lammps_hook=hook),
         )
@@ -688,34 +683,34 @@ def test_restart_chain_of_three_attempts(
     assert model.last_attempt_dirs == [a1, a2, a3]
     assert snapshot(a1) == snap1 and snapshot(a2) == snap2
 
-    combined = a3 / "msd" / md_pipeline.COMBINED_TRAJECTORY
+    combined = a3 / "msd" / pipeline.COMBINED_TRAJECTORY
     tags = tags_by_step(combined)
     assert list(tags) == list(range(EQ, PROD_END + 1, 1000))  # 1001, no duplicates
     assert tags[EQ] == "attempt_1" and tags[399_000] == "attempt_1"
     assert tags[400_000] == "attempt_2" and tags[599_000] == "attempt_2"
     assert tags[600_000] == "attempt_3" and tags[PROD_END] == "attempt_3"
     travis = [c for c in calls if c[0][0] == "travis"][-1]
-    assert travis[0][-1] == md_pipeline.COMBINED_TRAJECTORY
+    assert travis[0][-1] == pipeline.COMBINED_TRAJECTORY
 
 
 def test_restart_from_equilibration_and_result_json(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(md_pipeline.shutil, "which", lambda p: f"/usr/bin/{p}")
+    monkeypatch.setattr(pipeline.shutil, "which", lambda p: f"/usr/bin/{p}")
     seen: list[str] = []
     calls: list[Any] = []
     model = MDForwardModel(tmp_path)
     cached = CachedForwardModel(model, tmp_path)
 
     monkeypatch.setattr(
-        md_pipeline.subprocess,
+        pipeline.subprocess,
         "run",
         make_fake_run(calls, lammps_hook=interrupted_lammps(None, (100_000, 200_000))),
     )
     with pytest.raises(RuntimeError):
         cached(100, THETA)
     monkeypatch.setattr(
-        md_pipeline.subprocess,
+        pipeline.subprocess,
         "run",
         make_fake_run(
             calls,
@@ -734,11 +729,11 @@ def test_restart_from_equilibration_and_result_json(
 def test_completed_analysis_is_not_resumed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(md_pipeline.shutil, "which", lambda p: f"/usr/bin/{p}")
+    monkeypatch.setattr(pipeline.shutil, "which", lambda p: f"/usr/bin/{p}")
     calls: list[Any] = []
     hook = interrupted_lammps(range(EQ, PROD_END + 1, 1000), (100_000,), finish=True)
     monkeypatch.setattr(
-        md_pipeline.subprocess, "run", make_fake_run(calls, lammps_hook=hook)
+        pipeline.subprocess, "run", make_fake_run(calls, lammps_hook=hook)
     )
     model = MDForwardModel(tmp_path)
     model(100, THETA)
@@ -753,7 +748,7 @@ def test_merge_removes_duplicate_frame_and_detects_gap(tmp_path: Path) -> None:
     a.write_text(traj_text(range(0, 6000, 1000), "a"))  # frames 0..5000
     b.write_text(traj_text(range(4000, 8000, 1000), "b"))  # restart at 4000
     out = tmp_path / "c.lammpstrj"
-    n = md_pipeline.merge_trajectories(
+    n = pipeline.merge_trajectories(
         [(a, 4000), (b, None)], out, first_step=0, last_step=7000
     )
     assert n == 8
@@ -763,7 +758,7 @@ def test_merge_removes_duplicate_frame_and_detects_gap(tmp_path: Path) -> None:
     }
     assert not out.with_name(out.name + ".part").exists()
     with pytest.raises(RuntimeError, match="already exists"):
-        md_pipeline.merge_trajectories(
+        pipeline.merge_trajectories(
             [(a, 4000), (b, None)], out, first_step=0, last_step=7000
         )
     assert a.read_text() == traj_text(range(0, 6000, 1000), "a")  # sources untouched
@@ -772,7 +767,7 @@ def test_merge_removes_duplicate_frame_and_detects_gap(tmp_path: Path) -> None:
     c = tmp_path / "c2.lammpstrj"
     c.write_text(traj_text(range(5000, 8000, 1000), "c"))
     with pytest.raises(RuntimeError, match="gap"):
-        md_pipeline.merge_trajectories(
+        pipeline.merge_trajectories(
             [(a, 4000), (c, None)],
             tmp_path / "gap.lammpstrj",
             first_step=0,
@@ -780,13 +775,13 @@ def test_merge_removes_duplicate_frame_and_detects_gap(tmp_path: Path) -> None:
         )
     # incomplete range and truncated frame
     with pytest.raises(RuntimeError, match="expected 9000"):
-        md_pipeline.merge_trajectories(
+        pipeline.merge_trajectories(
             [(b, None)], tmp_path / "short.lammpstrj", first_step=4000, last_step=9000
         )
     trunc = tmp_path / "t.lammpstrj"
     trunc.write_text(traj_text(range(0, 3000, 1000), "t")[:-10])
     with pytest.raises(RuntimeError, match="truncated"):
-        md_pipeline.merge_trajectories(
+        pipeline.merge_trajectories(
             [(trunc, None)], tmp_path / "t_out.lammpstrj", first_step=0, last_step=2000
         )
 
@@ -866,16 +861,16 @@ def test_restart_files_over_two_attempts(
 def test_select_restart_file_unit(tmp_path: Path) -> None:
     f = tmp_path / "restart.1"
     f.write_bytes(b"x" * 5)
-    assert md_pipeline.select_restart_file([(1, f)], [5]) == ((1, f), [])
-    assert md_pipeline.select_restart_file([(1, f)], [4]) == (None, [f])
-    assert md_pipeline.select_restart_file([], []) == (None, [])
+    assert pipeline.select_restart_file([(1, f)], [5]) == ((1, f), [])
+    assert pipeline.select_restart_file([(1, f)], [4]) == (None, [f])
+    assert pipeline.select_restart_file([], []) == (None, [])
 
 
 def test_resume_stage_follows_eq_end_step(tmp_path: Path) -> None:
     """Restart files never hit EQ_END_STEP (100 ps interval); both sides must work."""
     for step, equilibrates in [(200_000, True), (EQ, False), (300_000, False)]:
         out = tmp_path / f"input_{step}.lmp"
-        md_pipeline.write_resume_input(out, tmp_path / f"restart.{step}", step)
+        pipeline.write_resume_input(out, tmp_path / f"restart.{step}", step)
         text = out.read_text()
         assert ("dump dEQUI" in text) == equilibrates
         assert (f"run {EQ} upto" in text) == equilibrates
@@ -886,4 +881,4 @@ def test_resume_stage_follows_eq_end_step(tmp_path: Path) -> None:
 
 def test_production_frame_count_unchanged() -> None:
     """1 ns of production with one frame per ps: 1001 frames incl. both ends."""
-    assert (PROD_END - EQ) // md_pipeline.DUMP_EVERY + 1 == 1001
+    assert (PROD_END - EQ) // MFDA_PROTOCOL.dump_every + 1 == 1001

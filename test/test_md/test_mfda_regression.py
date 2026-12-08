@@ -17,10 +17,11 @@ from typing import Any
 import numpy as np
 import pytest
 
-from mfwater.algo_mfda import md_pipeline
-from mfwater.algo_mfda.cache import CachedForwardModel
-from mfwater.algo_mfda.forward_model import derive_seeds, evaluation_key, key_hash
+from mfwater.md import pipeline
+from mfwater.md.cache import CachedForwardModel
+from mfwater.md.keys import derive_seeds, evaluation_key, key_hash
 from mfwater.md.pipeline import MDForwardModel
+from mfwater.md.protocol import MFDA_PROTOCOL
 
 from ..test_mfda.test_forward_model import make_fake_run
 
@@ -55,8 +56,8 @@ def test_generated_lammps_inputs_match_recorded_files(tmp_path: Path) -> None:
     case = KEY_CASES[0]
     theta = np.array(case["theta"])
     out = tmp_path / "input.lmp"
-    md_pipeline.write_lammps_input(
-        md_pipeline.MFDA_INPUT_TEMPLATE, out, theta, case["seeds"][1]
+    pipeline.write_lammps_input(
+        MFDA_PROTOCOL.lammps_template, out, theta, case["seeds"][1]
     )
     assert out.read_bytes() == (REF / "input_mfda_N16.lmp").read_bytes()
     for step, name in [
@@ -64,7 +65,7 @@ def test_generated_lammps_inputs_match_recorded_files(tmp_path: Path) -> None:
         (500_000, "input_resume_prod.lmp"),
     ]:
         out = tmp_path / name
-        md_pipeline.write_resume_input(out, Path(f"/RST/simout/restart.{step}"), step)
+        pipeline.write_resume_input(out, Path(f"/RST/simout/restart.{step}"), step)
         assert out.read_bytes() == (REF / name).read_bytes()
 
 
@@ -73,8 +74,8 @@ def test_patched_travis_inputs_match_recorded_files() -> None:
         ("travis_input_msd.txt", "travis_cubic.txt"),
         ("travis_input_msd_orthoboxy.txt", "travis_orthoboxy.txt"),
     ]:
-        text = (md_pipeline.TEMPLATE_DIR / tmpl).read_text()
-        assert md_pipeline.patch_travis_input(text) == (REF / name).read_text()
+        text = (pipeline.TEMPLATE_DIR / tmpl).read_text()
+        assert pipeline.patch_travis_input(text) == (REF / name).read_text()
 
 
 @pytest.mark.parametrize("orthoboxy", [False, True], ids=["cubic", "orthoboxy"])
@@ -83,9 +84,9 @@ def test_full_pipeline_snapshot(
 ) -> None:
     """External-program calls and generated input files of one evaluation."""
     calls: list[Any] = []
-    monkeypatch.setattr(md_pipeline.shutil, "which", lambda p: f"/usr/bin/{p}")
+    monkeypatch.setattr(pipeline.shutil, "which", lambda p: f"/usr/bin/{p}")
     monkeypatch.setattr(
-        md_pipeline.subprocess, "run", make_fake_run(calls, travis_files=ORTHO_FILES)
+        pipeline.subprocess, "run", make_fake_run(calls, travis_files=ORTHO_FILES)
     )
     model = MDForwardModel(tmp_path, orthoboxy=orthoboxy)
     CachedForwardModel(model, tmp_path)(100, THETA)

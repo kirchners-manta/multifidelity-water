@@ -38,9 +38,9 @@ import numpy as np
 from .. import mfmc_core
 from ..__version__ import __version__
 from ..algo_mfda.run_manager import (
-    _git_dirty,
-    _git_hash,
     archive_config,
+    git_dirty,
+    git_hash,
     write_manifest,
 )
 from ..md.cache import CachedForwardModel
@@ -169,8 +169,8 @@ def build_settings(cfg: MFMCRunConfig, seed: int) -> dict[str, Any]:
         "claim_timeout": cfg.claim_timeout,
         "stop_after": cfg.stop_after,
         "version": __version__,
-        "git_hash": _git_hash(),
-        "git_dirty": _git_dirty(),
+        "git_hash": git_hash(),
+        "git_dirty": git_dirty(),
         # stored only; a change on restart prints a warning (like git_hash)
         "msdiff_cmd": cfg.msdiff_cmd,
         "msdiff_version": query_msdiff_version(cfg.msdiff_cmd),

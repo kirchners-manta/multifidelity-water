@@ -30,6 +30,7 @@ import numpy.typing as npt
 from .. import mfmc_core
 from ..algo_input import model_groups
 from ..md.cache import CachedForwardModel
+from ..mfmc_core import FloatArray
 from .sampling import Samples, read_samples
 
 #: The MD forward model returns D in 1e-9 m^2/s, paper I stores 1e-12 m^2/s:
@@ -37,8 +38,6 @@ from .sampling import Samples, read_samples
 D_SCALE = 1000.0
 D_UNIT = "1e-12 m^2/s"
 COST_UNIT = "core-s"
-
-type FloatArray = npt.NDArray[np.float64]
 
 
 @dataclass(frozen=True)
@@ -96,7 +95,7 @@ def read_evaluation(
     if not path.exists():
         raise FileNotFoundError(f"No result for N={n_molecules}, seeds={seeds}: {path}")
     key = forward.make_key(n_molecules, theta, seeds)
-    d = CachedForwardModel._read_result(
+    d = CachedForwardModel.read_result(
         path, key, getattr(forward.model, "orthoboxy", None)
     )
     with open(path, encoding="utf-8") as f:
@@ -330,10 +329,19 @@ def write_calibration(f: h5py.File, cal: Calibration) -> None:
     f : h5py.File
         File opened for writing.
     cal : Calibration
-        Calibration data (``samples`` must not be None, otherwise the samples cannot
-        be stored and an ``AssertionError`` is raised).
+        Calibration data with its samples.
+
+    Raises
+    ------
+    ValueError
+        If ``cal.samples`` is None. This is the case for a calibration that was
+        read from a file without samples; the file format needs them.
     """
-    assert cal.samples is not None
+    if cal.samples is None:
+        raise ValueError(
+            f"The calibration ({cal.source}) has no samples and cannot be written "
+            "in paper-I format."
+        )
     models = f.create_group("models")
     models.attrs["n_models"] = len(cal.molecules)
     models.attrs["diffusion_unit"] = D_UNIT

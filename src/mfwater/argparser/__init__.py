@@ -1,6 +1,5 @@
-"""Public command line parser utilities and project constants of MFWater."""
+"""Public command line parser utilities of MFWater."""
 
-from . import constants
 from .argparser import (
     action_in_range,
     action_not_less_than,

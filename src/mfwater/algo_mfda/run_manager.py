@@ -135,13 +135,21 @@ def make_inner_model(settings: dict[str, Any], cache_dir: Path) -> ForwardModel:
     raise ValueError(f"Unknown forward model '{settings['forward_model']}'.")
 
 
-def _git_hash() -> str | None:
+def git_hash() -> str | None:
     """Return the git hash of the package source, or ``None`` if unavailable.
+
+    The hash is stored in the manifest of a run, so that the code version that
+    produced a result can be found again. On a restart a different hash only
+    prints a warning. The manifests of ``markov-chain`` and of ``mfmc-run``
+    both use this function.
 
     Returns
     -------
     str or None
-        Output of ``git rev-parse HEAD`` in the package directory.
+        Output of ``git rev-parse HEAD`` in the directory of this module, that
+        is, the commit of the checkout the package is imported from. ``None``
+        if git is not installed or the package is not in a git checkout (for
+        example after ``pip install``).
     """
     try:
         out = subprocess.run(
@@ -156,14 +164,20 @@ def _git_hash() -> str | None:
     return out.stdout.strip() or None
 
 
-def _git_dirty() -> bool | None:
+def git_dirty() -> bool | None:
     """Return whether the package source has uncommitted changes.
+
+    With uncommitted changes the git hash does not identify the code that ran.
+    The flag is therefore stored in the manifest next to the hash (see
+    :func:`git_hash`), and a restart prints a warning if it is set. The
+    manifests of ``markov-chain`` and of ``mfmc-run`` both use this function.
 
     Returns
     -------
     bool or None
-        ``True`` if ``git status --porcelain`` in the package directory is
-        non-empty, ``None`` if git is unavailable.
+        ``True`` if ``git status --porcelain`` in the directory of this module
+        prints anything, ``False`` if it prints nothing, and ``None`` if git
+        is not installed or the package is not in a git checkout.
     """
     try:
         out = subprocess.run(
@@ -227,8 +241,8 @@ def build_settings(args: argparse.Namespace, seed: int) -> dict[str, Any]:
         "n_chains": int(args.n_chains),
         "seed": int(seed),
         "version": __version__,
-        "git_hash": _git_hash(),
-        "git_dirty": _git_dirty(),
+        "git_hash": git_hash(),
+        "git_dirty": git_dirty(),
         "print_level": int(args.print_level),
     }
 

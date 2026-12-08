@@ -85,6 +85,33 @@ def is_dir(path: str | Path) -> str | Path:
     return path
 
 
+def _normalize_values(values: Any) -> list[Any]:
+    """Normalize argparse action values to a list.
+
+    Depending on ``nargs``, argparse passes a single value or a list. The
+    bound-checking actions below treat both alike.
+
+    Parameters
+    ----------
+    values : Any
+        Value(s) as passed to ``argparse.Action.__call__``: ``None``, one string
+        or number, or a sequence of them.
+
+    Returns
+    -------
+    list[Any]
+        ``[]`` for ``None``, a one-element list for a single string or number,
+        otherwise the elements of ``values``.
+    """
+    if values is None:
+        return []
+    if isinstance(values, str):
+        return [values]
+    if isinstance(values, Real):
+        return [values]
+    return list(values)
+
+
 def action_not_less_than(min_value: float = 0.0) -> type[argparse.Action]:
     """Create an argparse action that rejects values below a minimum.
 
@@ -99,34 +126,6 @@ def action_not_less_than(min_value: float = 0.0) -> type[argparse.Action]:
         Custom action class that enforces the lower bound. A single value is stored
         as a scalar, several values (``nargs="+"``) as a list.
     """
-
-    def _normalize_values(
-        values: Any,
-    ) -> list[Any]:
-        """Normalize argparse action values to a list.
-
-        Depending on ``nargs``, argparse passes a single value or a list. The
-        actions below treat both alike.
-
-        Parameters
-        ----------
-        values : Any
-            Value(s) as passed to ``argparse.Action.__call__``: ``None``, one string
-            or number, or a sequence of them.
-
-        Returns
-        -------
-        list[Any]
-            ``[]`` for ``None``, a one-element list for a single string or number,
-            otherwise the elements of ``values``.
-        """
-        if values is None:
-            return []
-        if isinstance(values, str):
-            return [values]
-        if isinstance(values, Real):
-            return [values]
-        return list(values)
 
     class CustomActionLessThan(argparse.Action):
         """
@@ -189,34 +188,6 @@ def action_not_more_than(max_value: float = 0.0) -> type[argparse.Action]:
         Custom action class that enforces the upper bound. A single value is stored
         as a scalar, several values (``nargs="+"``) as a list.
     """
-
-    def _normalize_values(
-        values: Any,
-    ) -> list[Any]:
-        """Normalize argparse action values to a list.
-
-        Depending on ``nargs``, argparse passes a single value or a list. The
-        actions below treat both alike.
-
-        Parameters
-        ----------
-        values : Any
-            Value(s) as passed to ``argparse.Action.__call__``: ``None``, one string
-            or number, or a sequence of them.
-
-        Returns
-        -------
-        list[Any]
-            ``[]`` for ``None``, a one-element list for a single string or number,
-            otherwise the elements of ``values``.
-        """
-        if values is None:
-            return []
-        if isinstance(values, str):
-            return [values]
-        if isinstance(values, Real):
-            return [values]
-        return list(values)
 
     class CustomActionMoreThan(argparse.Action):
         """
@@ -283,34 +254,6 @@ def action_in_range(
         Custom action class that enforces the closed range ``[min_value, max_value]``.
         A single value is stored as a scalar, several values as a list.
     """
-
-    def _normalize_values(
-        values: Any,
-    ) -> list[Any]:
-        """Normalize argparse action values to a list.
-
-        Depending on ``nargs``, argparse passes a single value or a list. The
-        actions below treat both alike.
-
-        Parameters
-        ----------
-        values : Any
-            Value(s) as passed to ``argparse.Action.__call__``: ``None``, one string
-            or number, or a sequence of them.
-
-        Returns
-        -------
-        list[Any]
-            ``[]`` for ``None``, a one-element list for a single string or number,
-            otherwise the elements of ``values``.
-        """
-        if values is None:
-            return []
-        if isinstance(values, str):
-            return [values]
-        if isinstance(values, Real):
-            return [values]
-        return list(values)
 
     class CustomActionInRange(argparse.Action):
         """
