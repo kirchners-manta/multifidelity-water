@@ -104,6 +104,11 @@ def _sha256(path: Path | None) -> str | None:
     -------
     str | None
         Hex digest.
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``path`` does not exist.
     """
     if path is None:
         return None
@@ -190,6 +195,11 @@ def run_settings(settings: dict[str, Any]) -> dict[str, Any]:
 
 def check_manifest(stored: dict[str, Any], settings: dict[str, Any]) -> None:
     """Compare the stored manifest with the current settings.
+
+    A difference in one of the strict entries is an error, because the results of the
+    restart would no longer belong to the stored settings. A difference in the package
+    version, git hash or msdiff version, and uncommitted source changes, only print a
+    warning.
 
     Parameters
     ----------
@@ -400,7 +410,8 @@ def calibration_samples(cfg: MFMCRunConfig, seed: int) -> Samples:
     Raises
     ------
     ValueError
-        If the replay file has fewer samples than ``evals``.
+        If the replay file has fewer samples than ``evals`` or lacks the stored
+        samples.
     """
     if cfg.replay_from is not None:
         samples = read_samples(cfg.replay_from)
@@ -427,6 +438,14 @@ def run_calibration(
     -------
     Calibration | None
         The calibration, or None if evaluations are still computed by other jobs.
+
+    Raises
+    ------
+    RuntimeError
+        If an evaluation failed, or ``calibration.hdf5`` already exists with a content
+        that differs from the computed one.
+    ValueError
+        If no evaluation of a model has a complete cost.
     """
     if cfg.calibration_from is not None:
         print(f"Phase 1 skipped: calibration read from {cfg.calibration_from}.")
@@ -477,6 +496,11 @@ def select(cal: Calibration, cfg: MFMCRunConfig) -> tuple[tuple[int, ...], float
         Indices into the calibration models, ordered by decreasing ``rho**2``.
     v_star : float
         MSE of the selected set at a budget of one high-fidelity evaluation.
+
+    Raises
+    ------
+    RuntimeError
+        If ``selection.json`` exists with different content.
     """
     selected, v_star = mfmc_core.select_models(cal.std[0], cal.rho, cal.w)
     write_json_once(
@@ -745,6 +769,11 @@ def run_performance(
     -------
     bool
         True if the phase finished (all files written), False if waiting on others.
+
+    Raises
+    ------
+    RuntimeError
+        If an evaluation failed, or a result file exists with different content.
     """
     tasks = [
         Task(cal.molecules[i], plan.samples.theta(j), plan.samples.seed_pair(j))
@@ -836,6 +865,12 @@ def _print_results(
 def mfmc_run(args: argparse.Namespace) -> int:
     """Run (or continue) the MFMC forward workflow.
 
+    The steps are: build and validate the settings, create the run directory with its
+    manifest (or compare an existing manifest with the settings), run the calibration
+    (phase 1), select the models, plan the allocation of every budget, and run the
+    performance phase (phase 2). Each phase is skipped if its result files exist, so
+    the same call after an interruption continues the run (see the module docstring).
+
     Parameters
     ----------
     args : argparse.Namespace
@@ -853,7 +888,8 @@ def mfmc_run(args: argparse.Namespace) -> int:
         If the settings are invalid, differ from the manifest, or a budget is too
         small.
     RuntimeError
-        If an evaluation failed.
+        If an evaluation failed, or an existing result file differs from the one
+        computed now.
     """
     cfg = build_config(args)
     workdir = cfg.workdir
@@ -893,7 +929,8 @@ def mfmc_run(args: argparse.Namespace) -> int:
             if cfg.stop_after is None:
                 raise
             errors[budget] = str(exc)
-    # selection may change by "oms" allocations only per budget; the table shows the computed one
+    # A replayed performance file ("oms") may use other models for one budget; the
+    # table shows the selection computed from the calibration.
     print_calibration_table(cal, selected, v_star, plans, errors)
 
     if cfg.stop_after == "calibration":

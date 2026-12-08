@@ -44,7 +44,13 @@ class Samples:
 
     @property
     def n(self) -> int:
-        """Return the number of samples."""
+        """Return the number of samples.
+
+        Returns
+        -------
+        int
+            Number of columns of the arrays, i.e. of samples.
+        """
         return int(self.seeds.shape[1])
 
     def theta(self, j: int) -> npt.NDArray[np.float64]:
@@ -121,8 +127,11 @@ def draw_samples(n: int, params: str, rng: np.random.Generator) -> Samples:
     Samples
         The samples.
     """
+    # a parameter that is not perturbed gets zero noise and keeps its OPC3 value
     noise_lj = constants.NOISE_LJPARAMS if params in ("lj", "lj-q") else 0.0
     noise_q = constants.NOISE_CHARGES if params in ("q", "lj-q") else 0.0
+    # the order of the draws (LJ, seeds, charges) is that of chemmodel-prep: the same
+    # generator state then gives the same samples
     lj = sampl_lj_params(np.zeros((2, n), dtype=np.float32), noise_lj, rng)
     seeds = rng.integers(1, SEED_HIGH, size=(2, n), dtype=np.int32)
     charges = sampl_partial_charges(np.zeros((2, n), dtype=np.float32), noise_q, rng)
@@ -137,7 +146,7 @@ def read_samples(path: Path) -> Samples:
     path : Path
         HDF5 file with ``/models/lj_params``, ``/models/seeds`` and (optionally)
         ``/models/charges``. Without ``charges`` (old format) the OPC3 charges are used
-        (the ``q`` parameter was not perturbed then).
+        (the ``q`` parameter was not perturbed then), with ``q_H = -q_O / 2``.
 
     Returns
     -------
@@ -148,6 +157,8 @@ def read_samples(path: Path) -> Samples:
     ------
     ValueError
         If ``lj_params`` or ``seeds`` are missing or the shapes disagree.
+    KeyError
+        If the file has no ``models`` group.
     """
     with h5py.File(path, "r") as f:
         models = f["models"]

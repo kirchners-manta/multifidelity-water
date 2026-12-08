@@ -1,8 +1,10 @@
 """
 Command line parser utilities for MFWater.
-"""
 
-#############################################
+This module defines the ``mfwater`` command line (:func:`parser`), the validators and
+bound-checking actions for its options, and :func:`parse_args`, which merges an optional
+TOML configuration file (``-c``) into the command line.
+"""
 
 from __future__ import annotations
 
@@ -89,18 +91,35 @@ def action_not_less_than(min_value: float = 0.0) -> type[argparse.Action]:
     Parameters
     ----------
     min_value : float, optional
-        Minimum accepted value, by default 0.0.
+        Minimum accepted value, by default 0.0. The bound itself is accepted.
 
     Returns
     -------
     type[argparse.Action]
-        Custom action class that enforces the lower bound.
+        Custom action class that enforces the lower bound. A single value is stored
+        as a scalar, several values (``nargs="+"``) as a list.
     """
 
     def _normalize_values(
         values: Any,
     ) -> list[Any]:
-        """Normalize argparse action values to a list."""
+        """Normalize argparse action values to a list.
+
+        Depending on ``nargs``, argparse passes a single value or a list. The
+        actions below treat both alike.
+
+        Parameters
+        ----------
+        values : Any
+            Value(s) as passed to ``argparse.Action.__call__``: ``None``, one string
+            or number, or a sequence of them.
+
+        Returns
+        -------
+        list[Any]
+            ``[]`` for ``None``, a one-element list for a single string or number,
+            otherwise the elements of ``values``.
+        """
         if values is None:
             return []
         if isinstance(values, str):
@@ -121,7 +140,24 @@ def action_not_less_than(min_value: float = 0.0) -> type[argparse.Action]:
             values: Any,
             option_string: str | None = None,
         ) -> None:
+            """Check the lower bound and store the value(s) in the namespace.
 
+            Parameters
+            ----------
+            p : argparse.ArgumentParser
+                Parser, used to report an invalid value.
+            args : argparse.Namespace
+                Namespace in which the value is stored under ``self.dest``.
+            values : Any
+                The converted command line value(s).
+            option_string : str | None, optional
+                Option as typed on the command line, used in the error message.
+
+            Raises
+            ------
+            SystemExit
+                Through ``p.error`` if a value is smaller than ``min_value``.
+            """
             normalized_values = _normalize_values(values)
 
             if any(value < min_value for value in normalized_values):
@@ -145,18 +181,35 @@ def action_not_more_than(max_value: float = 0.0) -> type[argparse.Action]:
     Parameters
     ----------
     max_value : float, optional
-        Maximum accepted value, by default 0.0.
+        Maximum accepted value, by default 0.0. The bound itself is accepted.
 
     Returns
     -------
     type[argparse.Action]
-        Custom action class that enforces the upper bound.
+        Custom action class that enforces the upper bound. A single value is stored
+        as a scalar, several values (``nargs="+"``) as a list.
     """
 
     def _normalize_values(
         values: Any,
     ) -> list[Any]:
-        """Normalize argparse action values to a list."""
+        """Normalize argparse action values to a list.
+
+        Depending on ``nargs``, argparse passes a single value or a list. The
+        actions below treat both alike.
+
+        Parameters
+        ----------
+        values : Any
+            Value(s) as passed to ``argparse.Action.__call__``: ``None``, one string
+            or number, or a sequence of them.
+
+        Returns
+        -------
+        list[Any]
+            ``[]`` for ``None``, a one-element list for a single string or number,
+            otherwise the elements of ``values``.
+        """
         if values is None:
             return []
         if isinstance(values, str):
@@ -177,6 +230,24 @@ def action_not_more_than(max_value: float = 0.0) -> type[argparse.Action]:
             values: Any,
             option_string: str | None = None,
         ) -> None:
+            """Check the upper bound and store the value(s) in the namespace.
+
+            Parameters
+            ----------
+            p : argparse.ArgumentParser
+                Parser, used to report an invalid value.
+            args : argparse.Namespace
+                Namespace in which the value is stored under ``self.dest``.
+            values : Any
+                The converted command line value(s).
+            option_string : str | None, optional
+                Option as typed on the command line, used in the error message.
+
+            Raises
+            ------
+            SystemExit
+                Through ``p.error`` if a value is larger than ``max_value``.
+            """
             normalized_values = _normalize_values(values)
 
             if any(value > max_value for value in normalized_values):
@@ -209,13 +280,30 @@ def action_in_range(
     Returns
     -------
     type[argparse.Action]
-        Custom action class that enforces the value range.
+        Custom action class that enforces the closed range ``[min_value, max_value]``.
+        A single value is stored as a scalar, several values as a list.
     """
 
     def _normalize_values(
         values: Any,
     ) -> list[Any]:
-        """Normalize argparse action values to a list."""
+        """Normalize argparse action values to a list.
+
+        Depending on ``nargs``, argparse passes a single value or a list. The
+        actions below treat both alike.
+
+        Parameters
+        ----------
+        values : Any
+            Value(s) as passed to ``argparse.Action.__call__``: ``None``, one string
+            or number, or a sequence of them.
+
+        Returns
+        -------
+        list[Any]
+            ``[]`` for ``None``, a one-element list for a single string or number,
+            otherwise the elements of ``values``.
+        """
         if values is None:
             return []
         if isinstance(values, str):
@@ -236,6 +324,24 @@ def action_in_range(
             values: Any,
             option_string: str | None = None,
         ) -> None:
+            """Check the range and store the value(s) in the namespace.
+
+            Parameters
+            ----------
+            p : argparse.ArgumentParser
+                Parser, used to report an invalid value.
+            args : argparse.Namespace
+                Namespace in which the value is stored under ``self.dest``.
+            values : Any
+                The converted command line value(s).
+            option_string : str | None, optional
+                Option as typed on the command line, used in the error message.
+
+            Raises
+            ------
+            SystemExit
+                Through ``p.error`` if a value is outside ``[min_value, max_value]``.
+            """
             normalized_values = _normalize_values(values)
 
             if any(
@@ -255,9 +361,12 @@ def action_in_range(
     return CustomActionInRange
 
 
-# custom formatter
 class Formatter(argparse.HelpFormatter):  # pragma: no cover
-    """Custom help formatter that preserves raw text blocks."""
+    """Help formatter that appends defaults and keeps help texts marked ``R|`` as is.
+
+    A help string that starts with ``R|`` is not re-wrapped, so that its line breaks
+    (``\\n``) survive. Every option help gets its default value appended.
+    """
 
     def _get_help_string(self, action: argparse.Action) -> str | None:
         """Append default value information to the help string.
@@ -307,9 +416,11 @@ class Formatter(argparse.HelpFormatter):  # pragma: no cover
         return argparse.HelpFormatter._split_lines(self, text, width)
 
 
-# custom parser
 def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
     """Create the MFWater command line parser.
+
+    The parser knows the options of all algorithms (``-a``). Which options an
+    algorithm uses is stated in their help texts; unused options are ignored.
 
     Parameters
     ----------

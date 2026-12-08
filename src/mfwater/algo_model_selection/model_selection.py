@@ -1,4 +1,4 @@
-"""Select the optimal model subset for the MFMC algorithm."""
+"""Choose the model subset of the legacy paper-I MFMC chain (``model-select``)."""
 
 from __future__ import annotations
 
@@ -37,7 +37,11 @@ def select_optimal_models(args: argparse.Namespace) -> int:
     FileExistsError
         If the output file already exists (existing files are never overwritten).
     ValueError
-        If the first model does not have a correlation of 1 or the data are invalid.
+        If the data are invalid (for example the first model does not have a
+        correlation of 1, see :func:`mfwater.mfmc_core.select_models`).
+    RuntimeError
+        If the input file lacks a required group, attribute or dataset, or ``last_algo``
+        is not ``mfmc-prep``.
     """
     # refuse before any work is done, as the MFDA algorithm does
     if Path(args.output).exists():
@@ -93,15 +97,20 @@ def get_ordered_index_combinations(n: int) -> list[tuple[int, ...]]:
     """
     Generate all combinations of indices from 1 to ``n - 1``.
 
+    These are the subsets of the lower-fidelity models (index 0, the high-fidelity
+    model, is always selected). The function is not used by :func:`select_optimal_models`,
+    which enumerates the subsets inside :func:`mfwater.mfmc_core.select_models`.
+
     Parameters
     ----------
     n : int
-        The upper limit of the range.
+        The number of models; the indices run from 1 to ``n - 1``.
 
     Returns
     -------
     list of tuple of int
-        A list of tuples, each representing a combination of indices.
+        All non-empty combinations in increasing size and, within one size, in
+        lexicographic order.
 
     Raises
     ------
@@ -111,10 +120,10 @@ def get_ordered_index_combinations(n: int) -> list[tuple[int, ...]]:
     if n < 2:
         raise ValueError("N must be at least 2")
 
-    indices = list(range(1, n))  # start from index 1
+    indices = list(range(1, n))  # index 0 is the high-fidelity model
     all_combinations = []
 
-    for r in range(1, n):  # lengths from 1 to n-1
+    for r in range(1, n):  # subset sizes from 1 to n-1
         comb = list(itertools.combinations(indices, r))
         all_combinations.extend(comb)
 

@@ -1,4 +1,4 @@
-"""Prepare input data for the Multifidelity Monte Carlo (MFMC) algorithm."""
+"""Model statistics of the legacy paper-I MFMC chain (``mfmc-prep``)."""
 
 from __future__ import annotations
 
@@ -18,12 +18,15 @@ def multifidelity_preparation(args: argparse.Namespace) -> int:
     The models are ordered by decreasing number of molecules (never by the h5py name
     order), so that the first model is the high-fidelity model. The statistics are
     computed by :func:`mfwater.mfmc_core.model_statistics` (SI Algorithm 2) and stored
-    as the attributes ``mean``, ``std`` and ``correlation`` of the model groups.
+    as the attributes ``mean``, ``std`` and ``correlation`` of the model groups, and
+    printed as a table. The correlation of model ``i`` is the one with the
+    high-fidelity model, so ``correlation`` of the first model is exactly 1.
 
     Parameters
     ----------
     args : argparse.Namespace
-        The command line arguments.
+        The command line arguments. ``args.input`` is the HDF5 file; it is updated in
+        place.
 
     Returns
     -------
@@ -34,6 +37,9 @@ def multifidelity_preparation(args: argparse.Namespace) -> int:
     ------
     ValueError
         If the models do not all have the same number of evaluations.
+    RuntimeError
+        If the input file lacks a required group, attribute or dataset, or ``last_algo``
+        does not allow ``mfmc-prep``.
     """
     check_input_file(args.input, args.algorithm)
 

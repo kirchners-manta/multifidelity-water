@@ -1,4 +1,4 @@
-"""Public argparser utilities for MFWater."""
+"""Public command line parser utilities and project constants of MFWater."""
 
 from . import constants
 from .argparser import (

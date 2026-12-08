@@ -1,6 +1,12 @@
 """
 MFWater
-======
+=======
+
+Multifidelity estimation of the self-diffusion coefficient of water from molecular
+dynamics simulations. The package provides the Multifidelity Monte Carlo (MFMC)
+algorithms of paper I (command line algorithms ``build`` to ``mfmc``, and the automated
+``mfmc-run``) and the Multifidelity Delayed Acceptance (MFDA) Markov chains. The
+algorithms are selected with ``mfwater -a <algorithm>`` (see :mod:`mfwater.cli`).
 
 This program is developed by Tom Frömbgen, Allan Kuhn, Jürgen Dölz and Barbara Kirchner (University of Bonn, Germany).
 It is published under the MIT license.
