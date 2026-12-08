@@ -307,6 +307,10 @@ def select_models(
     return best, v_star
 
 
+class BudgetTooSmallError(ValueError):
+    """The budget does not allow one evaluation of the high-fidelity model."""
+
+
 def allocate(
     rho: npt.ArrayLike, w: npt.ArrayLike, budget: float
 ) -> tuple[IntArray, float]:
@@ -337,11 +341,13 @@ def allocate(
 
     Raises
     ------
+    BudgetTooSmallError
+        If ``floor(m_1) = 0``. The message states the minimal budget required for one
+        high-fidelity evaluation. This is a subclass of ``ValueError``.
     ValueError
-        If the inputs are inconsistent, the models are not ordered by strictly decreasing
-        ``rho**2`` (or violate the cost/correlation condition, so that ``m_star`` would
-        not be monotone), or ``floor(m_1) = 0``. In the last case the message states the
-        minimal budget required for one high-fidelity evaluation.
+        If the inputs are inconsistent, or the models are not ordered by strictly
+        decreasing ``rho**2`` (or violate the cost/correlation condition, so that
+        ``m_star`` would not be monotone).
     """
     rho_a = _as_vector(rho, "rho")
     w_a = _as_vector(w, "w")
@@ -360,7 +366,7 @@ def allocate(
     cost_per_hf = float(np.dot(w_a, u))
     m1 = budget / cost_per_hf
     if np.floor(m1) < 1:
-        raise ValueError(
+        raise BudgetTooSmallError(
             f"Budget {budget:g} is too small: the high-fidelity model must be evaluated "
             f"at least once. A budget of at least {cost_per_hf:.6g} is needed for "
             f"these models."
