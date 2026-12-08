@@ -33,6 +33,8 @@ def argv(
     return [
         "-a",
         "mfmc-run",
+        "--forward-model",
+        "dummy",
         "--workdir",
         str(workdir),
         "--molecules",
@@ -436,6 +438,8 @@ def paper_argv(workdir: Path, *extra: str) -> list[str]:
     return [
         "-a",
         "mfmc-run",
+        "--forward-model",
+        "dummy",
         "--workdir",
         str(workdir),
         "--total-cpus",

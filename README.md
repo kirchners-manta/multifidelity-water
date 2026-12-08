@@ -65,6 +65,7 @@ seed          = 1
 **Note:** Options in the configuration file override options given on the command line (and the defaults). Values are checked like on the command line, and unknown keys are rejected. A `false` flag does not switch off a flag given on the command line.
 The file overrides the command line on purpose: it is the record of what was run (a copy is stored in the `--workdir` of `markov-chain`).
 The algorithm is the one exception, because a silent override could start a long run instead of the command you meant. If `-a` and the key `algorithm` name different algorithms, the program stops with an error before anything runs. The same algorithm in both places is fine, and so is either place alone.
+The options `--forward-model` and `--workdir` have no fixed default for all commands. `--forward-model` has none, and the commands that use it (`markov-chain`, `mfmc-run`, `mfda-smoke`) or prepare such a run (`mfda-jobscript`, `mfmc-jobscript`) stop with an error if it is missing; the other commands, including `mfda-ncpu`, work without it. The default of `--workdir` depends on the command: `./mfda_run` for `markov-chain` and its helpers, and the current directory `.` for `mfmc-run` and `mfmc-jobscript`. The manifest of a run stores the resolved values.
 A helper command may be combined with the TOML file of the run it belongs to, and then the helper runs: `mfda-jobscript` and `mfda-ncpu` with a file that names `markov-chain`, and `mfmc-jobscript` with a file that names `mfmc-run`. `mfda-smoke` is not a helper in this sense, because it writes into the `smoke` directory inside the `--workdir` of the run.
 
 The program operates on HDF5 files containing information on the models, which can for example be inspected using the `h5dump` command, e.g., like:
@@ -382,8 +383,8 @@ mfwater -a markov-chain --forward-model md --workdir ./mfda_run --chains 4 \
     --likelihood-widths <t_1> <t_2> <t_3> --fs-correction yeh-hummer
 ```
 Arguments (defaults in brackets):
-- `--forward-model {dummy,md}` [`dummy`]: cheap stand-in or the MD pipeline (fftool, packmol, LAMMPS, TRAVIS, msdiff).
-- `--workdir` [`./mfda_run`]: run directory, see below.
+- `--forward-model {dummy,md}` (required, no default): the MD pipeline (fftool, packmol, LAMMPS, TRAVIS, msdiff) or `dummy`, a cheap stand-in for tests that returns numbers that look like results. There is no default, because a forgotten option would silently run the stand-in. Without the option (on the command line or as `forward-model` in the TOML file) the program stops with an error before anything is written. The same holds for `mfmc-run` and `mfda-smoke`, which run a forward model, and for `mfda-jobscript` and `mfmc-jobscript`, which check the settings of such a run before they write the job script.
+- `--workdir` [`./mfda_run`]: run directory, see below. `mfmc-run` and `mfmc-jobscript` use the current directory `.` if the option is omitted.
 - `--chains` [1]: independent chains, run concurrently as separate processes. Chain `c` uses `np.random.default_rng([seed, c])` and its own cache.
 - `--molecules`: molecules per level (strictly descending); the number of levels is `len(--molecules)`. `--models` is ignored by `markov-chain`.
 - `--mcchainlength` [1000]: steps `M_1` on the finest level that are kept. `--mcburnin` [100]: burn-in steps `B`, run in addition (`B + M_1` fine steps in total); everything produced on all levels during the first `B` steps is discarded, so the finest level keeps exactly `M_1` samples. `B = 0` is allowed but prints a warning.
@@ -453,7 +454,7 @@ With `--replicas M` (one value) the evaluation consists of `M` concurrent replic
 mfwater -a mfda-jobscript --cluster marvin -c run.toml [--jobscript run.sh]
 ```
 The settings are validated (as in `markov-chain`), `--ntasks = chains * max_k(M_k * calc_cpus(N_k))` (see **Replicas**; without replicas this is `chains * calc_cpus(N_1)`) is compared with `cores_per_node`, and the script calls `mfwater -a markov-chain -c <absolute path of run.toml>`.
-The `run.toml` may contain `algorithm = "markov-chain"`, because `mfda-jobscript` is a helper of that run; with another algorithm in the file the command stops with an error. The call in the script works with and without that key.
+The `run.toml` must contain `forward-model` (and normally `workdir`), because the job script runs `markov-chain` with it; `mfda-jobscript` stops with an error if `forward-model` is missing, so that the job does not fail only after it has waited in the queue. The `run.toml` may contain `algorithm = "markov-chain"`, because `mfda-jobscript` is a helper of that run; with another algorithm in the file the command stops with an error. The call in the script works with and without that key.
 `--lammps-cmd` is taken from the cluster profile unless `run.toml` sets `lammps_cmd` (the run TOML wins). The job name is the basename of `--workdir`.
 The default output is `run-mfda-<cluster>.sh` in the current directory; an existing file is never overwritten. Restart = resubmit the script.
 `mfwater -a mfda-ncpu --molecules 1000 500 100 --chains 4 [--replicas ...]` prints the number of tasks only.
@@ -582,7 +583,8 @@ Workflow:
 All MD runs of a phase go through one evaluation pool: concurrent processes on `total_cpus` cores, largest system first, never more ranks than `total_cpus`.
 
 Settings (TOML keys = long option names; the TOML file overrides the command line, except that `-a` must not contradict `algorithm`; defaults in brackets):
-- `molecules` (strictly descending), `evals` (calibration evaluations per model, >= 2), `budgets` (core-seconds, the unit of the cost `w`), `params` [`lj`] (`lj`, `q`, `lj-q`; paper I never perturbs both), `orthoboxy`, `protocol` [`paper1`] (`paper1`, `paper1-exact` or `mfda`, see below), `seed` [random, printed and stored], `forward_model` [`dummy`] (`md` for real runs; the dummy is a cheap correlated stand-in for tests), `lammps_cmd`, `msdiff_cmd` [`msdiff`], `rmse_cost` [`calibration`].
+- `forward_model` (required, no default; `md` for real runs, `dummy` is a cheap correlated stand-in for tests whose numbers only look like results) and `workdir` [`.`, the current directory; different from `markov-chain`, whose default is `./mfda_run`]. A missing `forward_model` is an error before anything is written.
+- `molecules` (strictly descending), `evals` (calibration evaluations per model, >= 2), `budgets` (core-seconds, the unit of the cost `w`), `params` [`lj`] (`lj`, `q`, `lj-q`; paper I never perturbs both), `orthoboxy`, `protocol` [`paper1`] (`paper1`, `paper1-exact` or `mfda`, see below), `seed` [random, printed and stored], `lammps_cmd`, `msdiff_cmd` [`msdiff`], `rmse_cost` [`calibration`].
 - `total_cpus` [`$SLURM_NTASKS`, else the ranks of the largest system]: cores the pool may use. `ncpu_override`: table `N = ranks` replacing `calc_cpus`, e.g. `{1024 = 6, 512 = 4}` (on the command line `--ncpu-override 1024=6 512=4`). Neither is compared on restart; the ranks are not part of the cache key.
 - `stop_after = "calibration"`: stop after selection and print the table (models, rho, sigma, w, number of excluded costs, selected set, gamma, `m*` and expected RMSE per budget; a budget that is too small is listed as `NO ALLOCATION` instead of raising). Not compared on restart: remove it to continue.
 - `calibration_from`: paper-I-format calibration file that replaces phase 1 (sigma, rho and `w` from its attributes). `molecules` and `evals` may then be omitted.
@@ -625,7 +627,7 @@ HDF5 schema (names as in paper I; sort models by the attribute `n_molecules`, ne
 ```
 mfwater -a mfmc-jobscript --cluster marvin -c run.toml [--jobscript run.sh]
 ```
-`--ntasks = total_cpus` (required in `run.toml`, must fit on one node), the script calls `mfwater -a mfmc-run -c <absolute path of run.toml>` (the cluster profile is shared with `mfda-jobscript`). The `run.toml` may contain `algorithm = "mfmc-run"`; with another algorithm in the file the command stops with an error. The call in the script works with and without that key. The default output is `run-mfmc-<cluster>.sh`; an existing file is never overwritten.
+`--ntasks = total_cpus` (required in `run.toml`, as is `forward_model`; must fit on one node), the script calls `mfwater -a mfmc-run -c <absolute path of run.toml>` (the cluster profile is shared with `mfda-jobscript`). The `run.toml` may contain `algorithm = "mfmc-run"`; with another algorithm in the file the command stops with an error. The call in the script works with and without that key. The default output is `run-mfmc-<cluster>.sh`; an existing file is never overwritten.
 
 Example `run.toml` (T3: bitwise replay of the paper-I calibration `m6_e10_c_lj` and its `oms_1e5` samples on Marvin):
 ```toml

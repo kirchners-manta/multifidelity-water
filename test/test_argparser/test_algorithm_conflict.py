@@ -32,7 +32,11 @@ def write_toml(tmp_path: Path, algorithm: str | None) -> str:
     str
         Path of the file.
     """
-    lines = ["molecules = [32, 16]", "mcchainlength = 7"]
+    lines = [
+        "molecules = [32, 16]",
+        "mcchainlength = 7",
+        'forward-model = "dummy"',
+    ]
     if algorithm is not None:
         lines.insert(0, f'algorithm = "{algorithm}"')
     f = tmp_path / "run.toml"

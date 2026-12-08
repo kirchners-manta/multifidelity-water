@@ -37,7 +37,7 @@ replay_performance_from = {"1e5" = "%s"}
 
 
 def parse(*argv: str) -> argparse.Namespace:
-    return parse_args(parser(), ["-a", "mfmc-run", *argv])
+    return parse_args(parser(), ["-a", "mfmc-run", "--forward-model", "dummy", *argv])
 
 
 def write_toml(tmp: Path, text: str = RUN_TOML) -> Path:
@@ -331,5 +331,7 @@ def test_mfmc_jobscript_errors(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
             ["-a", "mfmc-jobscript", "-c", str(big), "--cluster", "marvin"]
         )
     with pytest.raises(ValueError, match="-c"):
-        console_entry_point(["-a", "mfmc-jobscript", "--cluster", "marvin"])
+        console_entry_point(
+            ["-a", "mfmc-jobscript", "--forward-model", "dummy", "--cluster", "marvin"]
+        )
     assert not list(tmp_path.glob("run-mfmc-*.sh"))

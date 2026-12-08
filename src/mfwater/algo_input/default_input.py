@@ -134,7 +134,7 @@ def build_default_input(args: argparse.Namespace) -> int:
 
 
 def check_input_file(
-    input: str | Path | None, algo: str, models_dir: str | Path = "models"
+    input_file: str | Path | None, algo: str, models_dir: str | Path = "models"
 ) -> None:
     """
     Validate that the input file exists and matches algorithm requirements.
@@ -150,7 +150,7 @@ def check_input_file(
 
     Parameters
     ----------
-    input : str | Path | None
+    input_file : str | Path | None
         Path to the input file.
     algo : str
         Name of the algorithm to validate against: one of ``chemmodel-prep``,
@@ -173,10 +173,10 @@ def check_input_file(
     KeyError
         If ``algo`` is not one of the algorithms listed above.
     """
-    if input is None:
+    if input_file is None:
         raise ValueError("No input file given.")
-    elif Path(input).exists() is False:
-        raise FileNotFoundError(f"Input file {input} does not exist.")
+    elif Path(input_file).exists() is False:
+        raise FileNotFoundError(f"Input file {input_file} does not exist.")
 
     if algo == "chemmodel-post":
         if not Path(models_dir).exists():
@@ -300,7 +300,7 @@ def check_input_file(
         },
     }
 
-    with h5py.File(input, "r") as f:
+    with h5py.File(input_file, "r") as f:
         if "last_algo" in f.attrs.keys():
             if f.attrs["last_algo"] not in req_attrs[algo]["last_algo"]:
                 raise RuntimeError(

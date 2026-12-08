@@ -14,7 +14,6 @@ import numpy as np
 import pytest
 
 from mfwater import constants
-from mfwater.algo_chemical_model.chemical_model import calc_box_size
 from mfwater.md import cache as cache_mod
 from mfwater.md import pipeline
 from mfwater.md.cache import CachedForwardModel
@@ -22,6 +21,7 @@ from mfwater.md.dummy import DummyForwardModel
 from mfwater.md.keys import MAX_SEED, derive_seeds, evaluation_key, key_hash
 from mfwater.md.pipeline import MDForwardModel, parse_msdiff_output
 from mfwater.md.protocol import MFDA_PROTOCOL
+from mfwater.md.system import calc_box_size
 
 THETA = np.array([0.1634, 3.17427, -0.8952])
 

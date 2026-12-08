@@ -90,6 +90,8 @@ class MFMCRunConfig:
         Calibration evaluations ``m`` per model (the same for all models).
     budgets : tuple[float, ...]
         Budgets in core-seconds (the unit of the cost ``w``), distinct, positive.
+    forward_model : str
+        ``md`` or ``dummy`` (correlated dummy, for dry runs).
     params : str
         ``lj``, ``q`` or ``lj-q``: which parameters are perturbed.
     orthoboxy : bool
@@ -118,8 +120,6 @@ class MFMCRunConfig:
         computed allocation (error if they differ and this is False).
     workdir : Path
         Run directory.
-    forward_model : str
-        ``md`` or ``dummy`` (correlated dummy, for dry runs).
     rmse_cost : str
         Cost basis of ``mfmc_error`` and ``gamma``: ``calibration`` or ``performance``.
     lammps_cmd : str
@@ -135,6 +135,7 @@ class MFMCRunConfig:
     molecules: tuple[int, ...]
     evals: int
     budgets: tuple[float, ...]
+    forward_model: str
     params: str = "lj"
     orthoboxy: bool = False
     protocol: str = "paper1"
@@ -147,7 +148,6 @@ class MFMCRunConfig:
     replay_performance_from: dict[float, Path] = field(default_factory=dict)
     replay_use_oms_allocation: bool = False
     workdir: Path = Path("./mfmc_run")
-    forward_model: str = "dummy"
     rmse_cost: str = "calibration"
     lammps_cmd: str = "mpirun -np {ncpu} lmp -i {input}"
     msdiff_cmd: str = "msdiff"
