@@ -36,7 +36,7 @@ Problem data
     parameter subsets that can be calibrated. The numbers are defined in
     ``mfwater.argparser.constants``.
 ``finite_size.py``
-    The finite-size corrections ``C_k`` of the likelihood (Yeh and Hummer).
+    The finite-size corrections ``C_l`` of the likelihood (Yeh and Hummer).
     The formula is mathematics; the module takes the temperature and the
     viscosity from the msdiff arguments of the MD analysis and the box length
     from the MD code, and it resolves the name given with ``--fs-correction``.

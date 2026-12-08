@@ -2,9 +2,10 @@
 
 Technical side. The cache is what makes a stochastic forward model usable by
 the sampler: every ``(N, theta)`` is computed once, and each later call returns
-the stored value (SI: the diffusion coefficient "is computed only once and
-reused"). It also makes a restart cheap, because a chain that is replayed with
-the same seed finds its earlier evaluations here.
+the stored value (SI: the diffusion coefficient "is computed only once per
+chain and reused whenever it is needed again"). It also makes a restart cheap,
+because a chain that is replayed with the same seed finds its earlier
+evaluations here.
 
 Layout::
 

@@ -1,7 +1,8 @@
 """MD forward model: fftool/packmol, LAMMPS, TRAVIS and msdiff for one evaluation.
 
-Technical side. :class:`MDForwardModel` is the implementation of the SI
-algorithm ``ForwardModelEval``: it sets up the box and the interaction
+Technical side. :class:`MDForwardModel` implements one pass through the loop
+over the replicas of the SI algorithm ``ForwardModelEval``, that is, one
+simulation: it sets up the box and the interaction
 potential for ``N`` molecules and the parameters ``theta`` (fftool, packmol,
 LAMMPS input), runs the simulation (LAMMPS), computes the mean squared
 displacement (TRAVIS) and obtains the diffusion coefficient from a linear
@@ -652,9 +653,11 @@ def parse_msdiff_output(path: Path) -> float:
 class MDForwardModel:
     """Forward model running one MD simulation per evaluation.
 
-    This is the implementation of ``ForwardModelEval`` (SI). A call returns the
-    diffusion coefficient of one simulation; storing the value is the task of
-    :class:`mfwater.md.cache.CachedForwardModel`.
+    This is one pass through the loop over the replicas of
+    ``ForwardModelEval`` (SI): a call returns the diffusion coefficient
+    ``D^(r)`` of one simulation. The mean over the replicas is formed by
+    :class:`mfwater.md.replicas.ReplicatedForwardModel`; storing the value is
+    the task of :class:`mfwater.md.cache.CachedForwardModel`.
 
     fftool, packmol, LAMMPS (via ``lammps_cmd``), TRAVIS and msdiff must be in
     ``PATH`` (on Marvin: ``module load LAMMPS/23Jun2022-foss-2022a-kokkos``).
@@ -993,7 +996,7 @@ class MDForwardModel:
     ) -> float:
         """Run the MD pipeline and return the diffusion coefficient.
 
-        The steps are those of ``ForwardModelEval`` (SI): build the box and
+        The steps are those inside the loop of ``ForwardModelEval`` (SI): build the box and
         write the LAMMPS input with the parameters ``theta``, run LAMMPS, then
         compute the mean squared displacement with TRAVIS and the diffusion
         coefficient with msdiff. If the newest attempt of this evaluation was
