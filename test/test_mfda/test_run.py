@@ -399,6 +399,28 @@ def test_restart_refused_if_resolved_correction_differs(tmp_path: Path) -> None:
         run_manager.prepare_run(make_args(wd, "-o", "other.hdf5"))
 
 
+def test_restart_accepts_rounding_of_resolved_correction_and_uses_stored(
+    tmp_path: Path,
+) -> None:
+    """A difference in the last bit is no reason to refuse; the stored values win."""
+    wd = tmp_path / "run"
+    _, first, _ = run_manager.prepare_run(make_args(wd))
+    shifted = [c * (1 + 1e-12) for c in first["fs_corrections"]]
+    _edit_manifest(wd, fs_corrections=shifted)
+    _, settings, restart = run_manager.prepare_run(make_args(wd, "-o", "other.hdf5"))
+    assert restart
+    assert settings["fs_corrections"] == shifted
+    assert run_manager.config_from_settings(settings).fs_corrections == tuple(shifted)
+
+
+def test_restart_refuses_correction_list_of_other_length(tmp_path: Path) -> None:
+    wd = tmp_path / "run"
+    _, first, _ = run_manager.prepare_run(make_args(wd))
+    _edit_manifest(wd, fs_corrections=first["fs_corrections"][:2])
+    with pytest.raises(ValueError, match="fs_corrections"):
+        run_manager.prepare_run(make_args(wd, "-o", "other.hdf5"))
+
+
 def test_missing_likelihood_options_are_errors(tmp_path: Path) -> None:
     base = ["--molecules", "64", "32"]
     with pytest.raises(ValueError, match="--likelihood-widths is required"):
