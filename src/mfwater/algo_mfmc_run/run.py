@@ -38,6 +38,7 @@ import numpy as np
 from .. import mfmc_core
 from ..__version__ import __version__
 from ..algo_mfda.run_manager import (
+    MANIFEST_NAME,
     archive_config,
     git_dirty,
     git_hash,
@@ -63,8 +64,6 @@ from .results import (
     write_summary,
 )
 from .sampling import Samples, draw_samples, read_samples
-
-MANIFEST_NAME = "manifest.json"
 
 #: Bump when a code change alters the results of a restart with identical settings.
 ALGORITHM_VERSION = 1
