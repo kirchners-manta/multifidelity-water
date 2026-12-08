@@ -111,9 +111,9 @@ def resolve_likelihood_settings(
     Returns
     -------
     likelihood_widths : list[float]
-        Likelihood width ``t_k`` per level.
+        Likelihood width ``t_l`` per level.
     fs_corrections : list[float]
-        Finite-size correction ``C_k`` per level in 1e-9 m^2/s.
+        Finite-size correction ``C_l`` per level in 1e-9 m^2/s.
 
     Raises
     ------
@@ -249,12 +249,12 @@ def make_config(
     n_burnin : int
         Burn-in steps ``B`` on the fine level (run in addition to ``M_1``).
     likelihood_widths : Sequence[float]
-        Likelihood width ``t_k`` per level (level 1 first), 1e-9 m^2/s.
+        Likelihood width ``t_l`` per level (level 1 first), 1e-9 m^2/s.
     fs_corrections : Sequence[float]
-        Finite-size correction ``C_k`` per level (level 1 first), 1e-9 m^2/s.
+        Finite-size correction ``C_l`` per level (level 1 first), 1e-9 m^2/s.
     replicas : Sequence[int]
-        Number of replicas per level (level 1 first); empty for one replica on
-        every level.
+        Number of replicas ``R_l`` per level (level 1 first); empty for one
+        replica on every level.
     print_level : int
         ``0`` = silent, ``1`` = debug.
 
@@ -271,7 +271,7 @@ def make_config(
     if params not in FREE_MASKS:
         raise ValueError(f"Unknown params '{params}', choose from {list(FREE_MASKS)}.")
 
-    # the same widths serve as prior width and as kernel width (Sigma of the SI)
+    # the same widths serve as prior width and as kernel width (s_c of the SI)
     return MFDAConfig(
         molecules=tuple(int(n) for n in molecules),
         subchain_lengths=tuple(int(m) for m in subchain_lengths),

@@ -152,12 +152,13 @@ def node_layout(
     Each MD run must fit on one node as a whole, and at the peak all chains may
     be on the same level. The result is the smallest number of nodes and, for
     this number, the smallest tasks per node ``t`` such that for every level
-    ``k``: ``nodes * (t // cpus_k) >= chains * M_k`` and ``t <= cores_per_node``.
+    ``l``: ``nodes * (t // cpus_l) >= chains * R_l`` and ``t <= cores_per_node``.
+    ``R_l`` is the number of replicas of the level.
 
     Parameters
     ----------
     levels : list[tuple[int, int, int]]
-        Per level ``(N_k, M_k, cpus_k)``, see
+        Per level ``(N_l, R_l, cpus_l)``, see
         :func:`~.run_manager.cpus_per_level`.
     chains : int
         Number of Markov chains.
@@ -181,7 +182,7 @@ def node_layout(
         )
     nodes = 1
     while True:
-        # runs per node needed on level k: ceil(chains * M_k / nodes)
+        # runs per node needed on level l: ceil(chains * R_l / nodes)
         tasks = max(cpus * math.ceil(chains * m / nodes) for _, m, cpus in levels)
         if tasks <= cores_per_node:
             return nodes, tasks
@@ -296,7 +297,7 @@ def mfda_jobscript(args: argparse.Namespace) -> int:
 
     The run settings are validated with :func:`build_config`; the number of
     tasks is the peak of the run (:func:`~.run_manager.required_cpus`:
-    ``chains * max_k(replicas_k * calc_cpus(N_k))``). If the peak fits on one
+    ``chains * max_l(R_l * calc_cpus(N_l))``). If the peak fits on one
     node, the script asks for one node and uses the ``cmd`` of the profile. If
     not, and the profile has ``[lammps] cmd_multi_node``, the script asks for the
     nodes and tasks per node of :func:`node_layout` and uses that command, which

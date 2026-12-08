@@ -76,7 +76,7 @@ MANIFEST_NAME = "manifest.json"
 #: would then silently mix old cached evaluations with new chain logic).
 #: 1 = initial scheme, 2 = burn-in added to the chain length,
 #: 3 = MD protocol (250 ps equilibration + 1 ns production, longer minimiser cap),
-#: 4 = per-level likelihood with likelihood width t_k and finite-size correction C_k,
+#: 4 = per-level likelihood with likelihood width t_l and finite-size correction C_l,
 #: 5 = experimental variance of the likelihood is the squared standard deviation of
 #: the reference values instead of the squared standard error. The bump also covers
 #: the per-level ``replicas`` option merged just before: a run directory started
@@ -211,7 +211,7 @@ def build_settings(args: argparse.Namespace, seed: int) -> dict[str, Any]:
         ``--replicas`` is no error: it stands for one replica on every level.
     """
     molecules = as_int_list(args.n_molecules)
-    # resolved C_k are stored too: replay depends on the numbers, not only on the name
+    # resolved C_l are stored too: replay depends on the numbers, not only on the name
     likelihood_widths, fs_corrections = resolve_likelihood_settings(args)
     return {
         "algorithm_version": ALGORITHM_VERSION,
@@ -675,9 +675,9 @@ def cpus_per_level(args: argparse.Namespace) -> list[tuple[int, int, int]]:
     Returns
     -------
     list[tuple[int, int, int]]
-        Per level (level 1 first) ``(N_k, M_k, calc_cpus(N_k))``: one forward
-        evaluation on level ``k`` runs ``M_k`` MD simulations at the same
-        time, each on ``calc_cpus(N_k)`` cores.
+        Per level (level 1 first) ``(N_l, R_l, calc_cpus(N_l))``: one forward
+        evaluation on level ``l`` runs ``R_l`` MD simulations (replicas) at the
+        same time, each on ``calc_cpus(N_l)`` cores.
 
     Raises
     ------
@@ -699,7 +699,7 @@ def required_cpus(args: argparse.Namespace) -> int:
 
     A chain evaluates one level at a time, and all replicas of that evaluation
     run concurrently. The peak of one chain is therefore the largest
-    ``M_k * calc_cpus(N_k)`` over the levels, and all chains may reach it at
+    ``R_l * calc_cpus(N_l)`` over the levels, and all chains may reach it at
     the same time.
 
     Parameters
@@ -710,7 +710,7 @@ def required_cpus(args: argparse.Namespace) -> int:
     Returns
     -------
     int
-        ``chains * max_k(M_k * calc_cpus(N_k))``. Without replicas this is
+        ``chains * max_l(R_l * calc_cpus(N_l))``. Without replicas this is
         ``chains * calc_cpus(N_1)`` with ``N_1`` the largest molecule number.
 
     Raises

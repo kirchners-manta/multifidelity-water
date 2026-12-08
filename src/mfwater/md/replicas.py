@@ -5,10 +5,11 @@ Technical side. For the sampler the object defined here is the forward model
 is not visible to it.
 
 One MD evaluation of ``(N, theta)`` gives a noisy diffusion coefficient. The
-mean of ``M`` independent evaluations (replicas: same parameters, different
-seeds) has a smaller noise. :class:`ReplicatedForwardModel` returns this mean
-and runs the replicas at the same time, so that they cost core-hours but
-little additional wall time.
+mean of ``R`` independent evaluations (replicas: same parameters, different
+seeds) has a smaller noise. ``R`` is the number ``R_l`` of the SI for the level
+with ``N_l = N``, and the mean is the last step of ``ForwardModelEval`` (SI).
+:class:`ReplicatedForwardModel` returns this mean and runs the replicas at the
+same time, so that they cost core-hours but little additional wall time.
 
 Every replica is an ordinary cache entry of
 :class:`~mfwater.md.cache.CachedForwardModel`: replica 0 is the evaluation
