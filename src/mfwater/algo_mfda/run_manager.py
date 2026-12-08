@@ -285,7 +285,8 @@ def write_manifest(path: Path, settings: dict[str, Any]) -> None:
         If ``path`` exists.
     """
     # Hard link of a temporary file: atomic, and fails if the target exists.
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    # random name: a leftover or a process with the same id elsewhere cannot collide
+    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
     with open(tmp, "x", encoding="utf-8") as f:
         json.dump(settings, f, indent=2)
         f.flush()

@@ -198,6 +198,17 @@ def test_write_once_ignores_leftover_of_same_process_id(
     assert sorted(p.name for p in tmp_path.iterdir()) == [".x.hdf5.4242.tmp", "x.hdf5"]
 
 
+def test_write_json_once_ignores_leftover_of_same_process_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A leftover temporary file of a dead process with our id does not block us."""
+    monkeypatch.setattr(os, "getpid", lambda: 4242)
+    leftover = tmp_path / ".x.json.4242.tmp"
+    leftover.write_text("garbage")
+    assert write_json_once(tmp_path / "x.json", {"a": 1})
+    assert sorted(p.name for p in tmp_path.iterdir()) == [".x.json.4242.tmp", "x.json"]
+
+
 def test_write_once_detects_string_attribute_difference(tmp_path: Path) -> None:
     path = tmp_path / "x.hdf5"
     assert write_hdf5_once(path, _mixed_writer("mfmc-run"))

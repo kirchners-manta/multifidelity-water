@@ -741,7 +741,8 @@ def write_json_once(path: Path, data: dict[str, Any]) -> bool:
     RuntimeError
         If ``path`` exists with different content.
     """
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    # random name: see write_hdf5_once
+    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
     with open(tmp, "x", encoding="utf-8") as f:
         json.dump(data, f, indent=2, sort_keys=True)
         f.flush()

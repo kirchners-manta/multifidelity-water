@@ -271,6 +271,24 @@ def test_chain_file_ignores_leftover_of_same_process_id(
     assert [p.name for p in wd.glob(".chain_*")] == [leftover.name]
 
 
+def test_write_manifest_ignores_leftover_of_same_process_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A leftover temporary file of a dead process with our id does not block us."""
+    monkeypatch.setattr(os, "getpid", lambda: 4242)
+    leftover = tmp_path / ".manifest.json.4242.tmp"
+    leftover.write_text("garbage")
+    path = tmp_path / "manifest.json"
+    run_manager.write_manifest(path, {"seed": 1})
+    assert json.loads(path.read_text()) == {"seed": 1}
+    with pytest.raises(FileExistsError):
+        run_manager.write_manifest(path, {"seed": 2})
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        ".manifest.json.4242.tmp",
+        "manifest.json",
+    ]
+
+
 def test_two_chains(tmp_path: Path) -> None:
     wd = tmp_path / "run"
     markov_chain_eval(make_args(wd, "--chains", "2"))
