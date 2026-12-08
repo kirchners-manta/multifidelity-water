@@ -463,7 +463,6 @@ def prepare_run(args: argparse.Namespace) -> tuple[Path, dict[str, Any], bool]:
             "overwrite. Use a new --workdir or -o."
         )
 
-    workdir.mkdir(parents=True, exist_ok=True)
     for _ in range(2):
         if manifest.exists():
             with open(manifest, encoding="utf-8") as f:
@@ -484,6 +483,8 @@ def prepare_run(args: argparse.Namespace) -> tuple[Path, dict[str, Any], bool]:
             else int(np.random.SeedSequence().entropy)
         )
         settings = build_settings(args, seed)
+        # created only now, so that invalid settings leave nothing on disk
+        workdir.mkdir(parents=True, exist_ok=True)
         try:
             write_manifest(manifest, settings)
         except FileExistsError:
