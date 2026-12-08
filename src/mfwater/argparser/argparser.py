@@ -162,7 +162,7 @@ def action_not_less_than(min_value: float = 0.0) -> type[argparse.Action]:
 
             if any(value < min_value for value in normalized_values):
                 p.error(
-                    f"Option '{option_string}' takes only values larger than {min_value}. {normalized_values} is not accepted."
+                    f"Option '{option_string}' takes only values of at least {min_value}. {normalized_values} is not accepted."
                 )
 
             if len(normalized_values) == 1:
@@ -252,7 +252,7 @@ def action_not_more_than(max_value: float = 0.0) -> type[argparse.Action]:
 
             if any(value > max_value for value in normalized_values):
                 p.error(
-                    f"Option '{option_string}' takes only values smaller than {max_value}. {normalized_values} is not accepted."
+                    f"Option '{option_string}' takes only values of at most {max_value}. {normalized_values} is not accepted."
                 )
 
             if len(normalized_values) == 1:
@@ -348,7 +348,7 @@ def action_in_range(
                 value < min_value or value > max_value for value in normalized_values
             ):
                 p.error(
-                    f"Option '{option_string}' takes only values between {min_value} and {max_value}. {normalized_values} is not accepted."
+                    f"Option '{option_string}' takes only values from {min_value} to {max_value}, both included. {normalized_values} is not accepted."
                 )
 
             if len(normalized_values) == 1:

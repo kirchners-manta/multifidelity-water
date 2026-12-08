@@ -182,6 +182,25 @@ def test_stop_after_reports_too_small_budget(
         console_entry_point(argv(tmp_path / "run2", budgets=("0.5",)))
 
 
+def test_stop_after_does_not_hide_replay_mismatch(tmp_path: Path) -> None:
+    """Only a too small budget is reported as NO ALLOCATION, other errors propagate."""
+    oms6 = FIXTURES / "oms_1e6" / "m6_e10_c_lj_oms.hdf5"
+    with pytest.raises(ValueError, match="replayed performance file differs"):
+        console_entry_point(
+            paper_argv(
+                tmp_path / "run",
+                "--calibration-from",
+                str(CAL),
+                "--budgets",
+                "1e5",
+                "--replay-performance-from",
+                f"1e5={oms6}",
+                "--stop-after",
+                "calibration",
+            )
+        )
+
+
 def test_restart_after_interruption(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

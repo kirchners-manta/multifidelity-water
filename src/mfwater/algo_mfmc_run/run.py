@@ -627,16 +627,18 @@ def plan_budget(
 
     Raises
     ------
+    BudgetTooSmallError
+        If no allocation is feasible for the budget.
     ValueError
-        If the budget is too small, or a replayed performance file disagrees with
-        the computed allocation without ``replay_use_oms_allocation``.
+        If a replayed performance file disagrees with the computed allocation without
+        ``replay_use_oms_allocation``, or the allocation inputs are inconsistent.
     """
     budget = cfg.budgets[index]
     idx = list(selected)
     computed: tuple[np.ndarray, float] | None
     try:
         computed = mfmc_core.allocate(cal.rho[idx], cal.w[idx], budget)
-    except ValueError as exc:
+    except mfmc_core.BudgetTooSmallError as exc:
         computed = None
         alloc_error = str(exc)
 
@@ -685,7 +687,7 @@ def plan_budget(
         )
 
     if computed is None:
-        raise ValueError(f"Budget {budget:g}: {alloc_error}")
+        raise mfmc_core.BudgetTooSmallError(f"Budget {budget:g}: {alloc_error}")
     m_star, unspent = computed
     samples = draw_samples(
         int(m_star[-1]), cfg.params, np.random.default_rng([seed, 1, index])
@@ -886,7 +888,7 @@ def mfmc_run(args: argparse.Namespace) -> int:
     ------
     ValueError
         If the settings are invalid, differ from the manifest, or a budget is too
-        small.
+        small. With ``stop_after`` a too small budget is reported in the table instead.
     RuntimeError
         If an evaluation failed, or an existing result file differs from the one
         computed now.
@@ -925,7 +927,7 @@ def mfmc_run(args: argparse.Namespace) -> int:
     for b_index, budget in enumerate(cfg.budgets):
         try:
             plans.append(plan_budget(cfg, cal, selected, b_index, settings["seed"]))
-        except ValueError as exc:
+        except mfmc_core.BudgetTooSmallError as exc:
             if cfg.stop_after is None:
                 raise
             errors[budget] = str(exc)

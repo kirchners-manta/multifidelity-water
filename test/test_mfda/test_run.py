@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 import h5py
@@ -255,6 +256,39 @@ def test_restart_without_seed_uses_manifest_seed(tmp_path: Path) -> None:
     assert restart and settings["seed"] == seed
 
 
+def test_chain_file_ignores_leftover_of_same_process_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A leftover temporary file of a dead process with our id does not block us."""
+    monkeypatch.setattr(os, "getpid", lambda: 4242)
+    wd = tmp_path / "run"
+    wd.mkdir()
+    leftover = wd / ".chain_000.4242.tmp.hdf5"
+    leftover.write_text("garbage")
+    assert markov_chain_eval(make_args(wd)) == 0
+    assert (wd / "chain_000.hdf5").exists()
+    assert leftover.read_text() == "garbage"
+    assert [p.name for p in wd.glob(".chain_*")] == [leftover.name]
+
+
+def test_write_manifest_ignores_leftover_of_same_process_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A leftover temporary file of a dead process with our id does not block us."""
+    monkeypatch.setattr(os, "getpid", lambda: 4242)
+    leftover = tmp_path / ".manifest.json.4242.tmp"
+    leftover.write_text("garbage")
+    path = tmp_path / "manifest.json"
+    run_manager.write_manifest(path, {"seed": 1})
+    assert json.loads(path.read_text()) == {"seed": 1}
+    with pytest.raises(FileExistsError):
+        run_manager.write_manifest(path, {"seed": 2})
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        ".manifest.json.4242.tmp",
+        "manifest.json",
+    ]
+
+
 def test_two_chains(tmp_path: Path) -> None:
     wd = tmp_path / "run"
     markov_chain_eval(make_args(wd, "--chains", "2"))
@@ -379,6 +413,28 @@ def test_restart_refused_if_resolved_correction_differs(tmp_path: Path) -> None:
     wd = tmp_path / "run"
     run_manager.prepare_run(make_args(wd))
     _edit_manifest(wd, fs_corrections=[0.1, 0.2, 0.3])
+    with pytest.raises(ValueError, match="fs_corrections"):
+        run_manager.prepare_run(make_args(wd, "-o", "other.hdf5"))
+
+
+def test_restart_accepts_rounding_of_resolved_correction_and_uses_stored(
+    tmp_path: Path,
+) -> None:
+    """A difference in the last bit is no reason to refuse; the stored values win."""
+    wd = tmp_path / "run"
+    _, first, _ = run_manager.prepare_run(make_args(wd))
+    shifted = [c * (1 + 1e-12) for c in first["fs_corrections"]]
+    _edit_manifest(wd, fs_corrections=shifted)
+    _, settings, restart = run_manager.prepare_run(make_args(wd, "-o", "other.hdf5"))
+    assert restart
+    assert settings["fs_corrections"] == shifted
+    assert run_manager.config_from_settings(settings).fs_corrections == tuple(shifted)
+
+
+def test_restart_refuses_correction_list_of_other_length(tmp_path: Path) -> None:
+    wd = tmp_path / "run"
+    _, first, _ = run_manager.prepare_run(make_args(wd))
+    _edit_manifest(wd, fs_corrections=first["fs_corrections"][:2])
     with pytest.raises(ValueError, match="fs_corrections"):
         run_manager.prepare_run(make_args(wd, "-o", "other.hdf5"))
 

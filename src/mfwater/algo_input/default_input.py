@@ -140,10 +140,13 @@ def check_input_file(
     Validate that the input file exists and matches algorithm requirements.
 
     For every algorithm a table lists which algorithms may have run before
-    (``last_algo``), which attributes the ``models`` group and each model group must
-    have, and which datasets each model group must have. The check of ``last_algo`` is
-    skipped for files without that attribute. The
-    table entries ``datasets`` of the ``models`` group itself are not checked.
+    (``last_algo``), which groups and attributes the file must have, and which
+    attributes and datasets each model group must have. These are checked: the
+    ``last_algo`` attribute (skipped for files without it), the group ``models``, its
+    attributes and, for every model group in it, the attributes and datasets. The
+    ``datasets`` entries of the ``models`` group itself (for example ``lj_params`` and
+    ``seeds``) are *not* checked: they document the expected content, and files of
+    earlier paper versions legitimately lack them.
 
     Parameters
     ----------
@@ -196,12 +199,14 @@ def check_input_file(
         last_algo: list[str]
         models: ModelInfo
 
-    # requirements per algorithm
+    # Requirements per algorithm. Not all entries are checked: the top-level
+    # "datasets" (of the models group) document the expected content only, no code
+    # reads them; "group", "attrs", "last_algo" and the entries of "models" are checked.
     req_attrs: dict[str, AlgoInput] = {
         "chemmodel-prep": {
             "group": ["models"],
             "attrs": ["n_models"],
-            "datasets": ["lj_params", "seeds"],
+            "datasets": [],  # created by chemmodel-prep itself
             "last_algo": ["build", "eval-estimator"],
             "models": {
                 "attrs": ["n_evals", "n_molecules"],

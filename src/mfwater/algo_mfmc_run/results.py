@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -673,7 +674,7 @@ def _differences(a: h5py.Group, b: h5py.Group, where: str = "/") -> list[str]:
 def write_hdf5_once(path: Path, writer: Callable[[h5py.File], None]) -> bool:
     """Create an HDF5 file atomically; verify an identical existing one.
 
-    The file is written under a temporary name and hard-linked to ``path``
+    The file is written under a unique temporary name, flushed to disk and hard-linked to ``path``
     (``os.link`` fails if ``path`` exists), so a complete file appears at once and
     an existing file is never replaced. If another job created the file first, its
     content must equal ours; otherwise the run is inconsistent.
@@ -695,10 +696,13 @@ def write_hdf5_once(path: Path, writer: Callable[[h5py.File], None]) -> bool:
     RuntimeError
         If ``path`` exists with different content.
     """
-    # the process id keeps the temporary names of concurrent jobs apart
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    # A random name cannot collide with the leftover of a dead process or with a job
+    # of another node that has the same process id on a shared file system.
+    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
     with h5py.File(tmp, "x") as f:
         writer(f)
+    with open(tmp, "rb") as written:
+        os.fsync(written.fileno())  # the data are on disk before the file is linked
     try:
         try:
             os.link(tmp, path)
@@ -737,7 +741,8 @@ def write_json_once(path: Path, data: dict[str, Any]) -> bool:
     RuntimeError
         If ``path`` exists with different content.
     """
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    # random name: see write_hdf5_once
+    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
     with open(tmp, "x", encoding="utf-8") as f:
         json.dump(data, f, indent=2, sort_keys=True)
         f.flush()

@@ -45,6 +45,7 @@ import json
 import os
 import subprocess
 import time
+import uuid
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
@@ -101,13 +102,6 @@ _STRICT_KEYS = (
     "n_chains",
     "seed",
 )
-
-#: Entries whose change only prints a warning on a restart (see :func:`check_manifest`).
-_WARN_KEYS = ("git_hash", "git_dirty", "version")
-
-#: Stored for the record but never compared: ``lammps_cmd`` may change between
-#: restarts (e.g. ``mpirun`` -> ``srun``), ``print_level`` does not affect results.
-_STORED_ONLY_KEYS = ("lammps_cmd", "print_level")
 
 
 def make_inner_model(settings: dict[str, Any], cache_dir: Path) -> ForwardModel:
@@ -187,7 +181,7 @@ def build_settings(args: argparse.Namespace, seed: int) -> dict[str, Any]:
     """Collect all settings of a run.
 
     ``lammps_cmd`` and ``print_level`` are stored but not compared on a restart
-    (see ``_STORED_ONLY_KEYS``). The number of levels is
+    (see :func:`check_manifest`). The number of levels is
     ``len(--molecules)``; ``--models`` is ignored.
 
     Parameters
@@ -291,7 +285,8 @@ def write_manifest(path: Path, settings: dict[str, Any]) -> None:
         If ``path`` exists.
     """
     # Hard link of a temporary file: atomic, and fails if the target exists.
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    # random name: a leftover or a process with the same id elsewhere cannot collide
+    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
     with open(tmp, "x", encoding="utf-8") as f:
         json.dump(settings, f, indent=2)
         f.flush()
@@ -306,13 +301,19 @@ def write_manifest(path: Path, settings: dict[str, Any]) -> None:
 def check_manifest(stored: dict[str, Any], settings: dict[str, Any]) -> None:
     """Compare the stored manifest with the current settings.
 
-    Entries in ``_STRICT_KEYS`` must be identical. A manifest without
+    Entries in ``_STRICT_KEYS`` must be identical, except ``fs_corrections``, which
+    is a list of floats computed from constants at every start: its entries must
+    agree within a relative tolerance of ``1e-9`` (the last bit may differ between
+    machines or numpy versions). A restart then uses the stored values, see
+    :func:`prepare_run`. A manifest without
     ``algorithm_version`` counts as version 1; a manifest without ``replicas``
     (written before the option existed) counts as one replica on every level,
     which is what such a run computed. A different git hash or package version
     only prints a warning prefixed with ``Warning:``, and so do uncommitted
     changes of the package source at the time of the restart, whatever the
-    manifest says. ``lammps_cmd`` and ``print_level`` are not compared.
+    manifest says. ``lammps_cmd`` (it may change between restarts, for example
+    ``mpirun`` to ``srun``) and ``print_level`` (it does not affect results) are
+    stored for the record and not compared.
 
     Parameters
     ----------
@@ -335,7 +336,16 @@ def check_manifest(stored: dict[str, Any], settings: dict[str, Any]) -> None:
     diffs = []
     for key in _STRICT_KEYS:
         old, new = stored.get(key), settings.get(key)
-        if old != new:
+        same = old == new
+        if (
+            not same
+            and key == "fs_corrections"
+            and old
+            and new
+            and len(old) == len(new)
+        ):
+            same = bool(np.allclose(old, new, rtol=1e-9, atol=0.0))
+        if not same:
             diffs.append(f"  {key}: manifest has {old!r}, now {new!r}")
     if diffs:
         hint = ""
@@ -411,7 +421,8 @@ def prepare_run(args: argparse.Namespace) -> tuple[Path, dict[str, Any], bool]:
     workdir : Path
         Run directory.
     settings : dict
-        Settings of the run (with the seed of the manifest on a restart).
+        Settings of the run (with the seed and the finite-size corrections of the
+        manifest on a restart).
     restart : bool
         ``True`` if an existing manifest was found and matched.
 
@@ -442,6 +453,9 @@ def prepare_run(args: argparse.Namespace) -> tuple[Path, dict[str, Any], bool]:
         seed = args.seed if args.seed is not None else stored["seed"]
         settings = build_settings(args, seed)
         check_manifest(stored, settings)
+        # the stored C_l, not the recomputed ones, so that the replay of the chain
+        # uses exactly the numbers of the first start
+        settings["fs_corrections"] = stored["fs_corrections"]
         archive_config(workdir, args.config)
         return workdir, settings, True
 
@@ -523,8 +537,12 @@ def _run_one_chain(
     result = run_chain(config, forward, rng, settings["seed"])
 
     final = workdir / f"chain_{chain:03d}.hdf5"
-    tmp = workdir / f".chain_{chain:03d}.{os.getpid()}.tmp.hdf5"
+    # A random name cannot collide with the leftover of a dead process or with a
+    # process of another node that has the same id on a shared file system.
+    tmp = workdir / f".chain_{chain:03d}.{uuid.uuid4().hex}.tmp.hdf5"
     write_results(tmp, result, config, {**settings, "chain": chain})
+    with open(tmp, "rb") as written:
+        os.fsync(written.fileno())  # the data are on disk before the file is linked
     try:
         # os.link fails if the final file exists: results are never overwritten
         os.link(tmp, final)
