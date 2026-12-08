@@ -359,10 +359,13 @@ def parse_job_args(
         ) from None
 
     # The helper and the job differ legitimately in the default workdir (the default
-    # depends on the algorithm) and in --lammps-cmd (set from the profile).
+    # depends on the algorithm) and in --lammps-cmd (set from the profile). The
+    # helper namespace already holds the run TOML merged in, so a --lammps-cmd that
+    # differs from the default while the TOML has none comes from the helper command
+    # line and would be replaced by the profile's command in the job.
     reference = dict(vars(job_args))
     if set_lammps_cmd:
-        reference["lammps_cmd"] = args.lammps_cmd
+        reference["lammps_cmd"] = job_parser.get_default("lammps_cmd")
     if args.workdir == WORKDIR_DEFAULTS.get(args.algorithm, DEFAULT_WORKDIR):
         reference["workdir"] = args.workdir
     # the option name of an attribute (``n_molecules`` is ``--molecules``)
