@@ -13,8 +13,8 @@
 
 `mfwater` computes the self-diffusion coefficient $D$ of water from molecular dynamics (MD) simulations at several levels of accuracy, which are boxes with different numbers of molecules.
 It accompanies two papers (see [Reference](#reference)).
-Paper I solves the forward problem: it estimates the expected value of $D$ for uncertain force-field parameters with the multifidelity Monte Carlo (MFMC) method of [Peherstorfer *et al.*](https://doi.org/10.1137/15M1046472).
-Paper II solves the inverse problem: it calibrates parameters of the [OPC3](https://doi.org/10.1063/1.4960175) water model against experimental values of $D$ with a multifidelity delayed-acceptance Markov chain Monte Carlo method (MFDA), which follows [Lykkegaard *et al.*](https://arxiv.org/abs/2202.03876)
+Paper I solves the forward problem, from parameters to $D$: it estimates the expected value of $D$ for uncertain force-field parameters with the multifidelity Monte Carlo (MFMC) method of [Peherstorfer *et al.*](https://doi.org/10.1137/15M1046472).
+Paper II solves the inverse problem, from $D$ to parameters: it calibrates parameters of the [OPC3](https://doi.org/10.1063/1.4960175) water model against experimental values of $D$ with a multifidelity delayed-acceptance Markov chain Monte Carlo method (MFDA), which follows [Lykkegaard *et al.*](https://arxiv.org/abs/2202.03876)
 
 ## Installation
 ```bash
@@ -64,6 +64,8 @@ A helper of Table 1 may be called with `-a` on the TOML file of the run it belon
 **Forward model.** `mfmc-run`, `markov-chain`, `mfda-smoke` and the two job-script helpers require `--forward-model`.
 The value `md` runs the MD simulations, and `dummy` is a cheap stand-in for tests whose numbers only look like results.
 The option has no default, so that a forgotten option cannot silently produce such numbers.
+
+**Box shape.** The boxes are cubic by default; `--orthoboxy` selects tetragonal boxes of the [OrthoBoXY](https://doi.org/10.1021/acs.jpcb.3c04492) method. Cubic and tetragonal results need separate run directories.
 
 **Units.** $D$ is given in $10^{-9}$ m²/s by the MFDA algorithms and stored in $10^{-12}$ m²/s in the HDF5 files of paper I. Costs and budgets are in core-seconds: the LAMMPS wall time multiplied by the number of MPI ranks.
 
@@ -135,7 +137,7 @@ mfwater -a mfmc -i selected.hdf5
 | Step | What it does |
 |---|---|
 | `build` | creates the input file with the number of molecules and evaluations per model |
-| `chemmodel-prep` | draws the parameter sets and MD seeds and writes the LAMMPS input of every evaluation; `--params lj` perturbs the Lennard-Jones parameters, `--params q` the partial charges |
+| `chemmodel-prep` | draws the parameter sets and MD seeds and writes the LAMMPS input of every evaluation; `--params lj` perturbs the Lennard-Jones parameters, `--params q` the oxygen partial charge, `--params lj-q` both |
 | `chemmodel-post` | reads $D$ and the cost of every evaluation from the msdiff and LAMMPS output |
 | `mfmc-prep` | computes mean, standard deviation and correlation of every model |
 | `model-select` | selects the subset of models whose estimator has the smallest error for its cost, and writes it to a new file |
@@ -143,19 +145,22 @@ mfwater -a mfmc -i selected.hdf5
 | `mfmc` | computes the MFMC estimator, its root mean squared error and `gamma` |
 
 Use a new `--models-dir` for every phase: `chemmodel-prep` refuses to write into existing simulation directories.
+Which files `chemmodel-prep` writes into each evaluation directory and which output files `chemmodel-post` reads is described in the docstrings of `mfwater.algo_chemical_model.chemical_model`.
 
 ## Paper II: MFDA inverse problem
 
 ### markov-chain
-`markov-chain` samples the posterior distribution of the calibrated OPC3 parameters `(epsilon_OO, sigma_OO, q_O)`.
+`markov-chain` samples the posterior distribution of the calibrated OPC3 parameters: the Lennard-Jones parameters $\epsilon_\text{OO}$ and $\sigma_\text{OO}$ of the oxygen pair and the oxygen partial charge $q_\text{O}$.
+The posterior is the probability distribution of the parameters given the experimental data; the likelihood is the factor in it that measures how well a simulated $D$ agrees with the data.
 The levels are numbered from 1, the largest box, to the smallest box.
-Every step on a level runs a short Markov chain (a subchain) on the next smaller box, takes one of its states as the proposal and accepts it with the delayed-acceptance probability. Most simulations therefore run in the small boxes.
-The likelihood compares the simulated $D$ of a level, corrected for the finite box size, with the mean of 24 experimental values.
+Every step on a level runs a short Markov chain (a subchain) on the next smaller box, takes one of its states as the proposal and accepts it with the delayed-acceptance probability. This probability corrects for the difference between the two boxes, so that the chain on level 1 samples the posterior of the largest box, although most simulations run in the small boxes.
+The likelihood compares the simulated $D$ of a level with the mean of 24 experimental values. Because $D$ grows with the box length, a finite-size correction $C_l$ (Yeh and Hummer) is added to the simulated value first.
 ```bash
 mfwater -a markov-chain --forward-model md --workdir ./mfda_run --chains 4 \
     --molecules 1024 128 32 --mcchainlength 1000 --mcburnin 100 --mcsubchainlength 10 \
     --likelihood-widths <t_1> <t_2> <t_3> --fs-correction yeh-hummer --params lj --seed 1
 ```
+The likelihood widths $t_l$ are a setting of the sampler; how to choose them is described under `--likelihood-widths` in `mfwater -h`.
 
 **Table 3.** Main options of `markov-chain`; the full list is in `mfwater -h`.
 
@@ -165,7 +170,7 @@ mfwater -a markov-chain --forward-model md --workdir ./mfda_run --chains 4 \
 | `--likelihood-widths` | width $t_l$ added to the likelihood on each level $l$, in $10^{-9}$ m²/s, one value per level (required) |
 | `--fs-correction {yeh-hummer,none}` | finite-size correction $C_l$ added to the simulated $D$ on every level (required) |
 | `--molecules` | molecules per level, strictly decreasing; the number of values is the number of levels |
-| `--mcchainlength`, `--mcburnin` | kept steps $M_1$ (1000) and discarded burn-in steps $B$ (100) on level 1 |
+| `--mcchainlength`, `--mcburnin` | kept steps $M_1$ (1000) and burn-in steps $B$ (100) on level 1; the burn-in steps are discarded because the chain has not yet reached the posterior |
 | `--mcsubchainlength` | subchain length on levels 2 and higher (10) |
 | `--params {lj,q,lj-q}` | calibrated parameters; the others stay at the OPC3 values (`lj`) |
 | `--chains` | independent chains, run at the same time (1) |
@@ -185,7 +190,7 @@ chain_000.hdf5, ...         samples and proposals of every level after the burn-
 default.hdf5                estimators of all chains, their mean and standard deviation
 ```
 To continue an interrupted run, run the same command or submit the same job script again.
-Finished chains are skipped.
+Finished chains are skipped, and a run whose summary file exists is complete and is refused.
 The other chains start again from their first step with the same seed and find their earlier evaluations in the cache, so they continue where they stopped; an interrupted MD simulation resumes from its LAMMPS restart files.
 The settings that determine the results are compared with `manifest.json`, and a run with different settings is refused.
 Nothing in the run directory is overwritten or deleted.
