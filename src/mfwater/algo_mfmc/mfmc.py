@@ -52,8 +52,7 @@ def multifidelity_monte_carlo(args: argparse.Namespace) -> int:
     Raises
     ------
     ValueError
-        If the first model does not have a correlation of 1, ``rmse_cost`` is unknown, or
-        the data are inconsistent.
+        If ``rmse_cost`` is unknown or a model has fewer samples than ``n_evals``.
     RuntimeError
         If the costs of the chosen basis are not stored in the file.
     """
@@ -70,7 +69,11 @@ def multifidelity_monte_carlo(args: argparse.Namespace) -> int:
         # models have to be sorted by the correlation coefficient
         ordered_models = models_by_rho(models)
 
-        diffs = [np.array(mod["diffusion_coeff"][:]) for _, mod in ordered_models]
+        # float32 in the paper-I files; the estimator is computed in float64
+        diffs = [
+            np.array(mod["diffusion_coeff"][:], dtype=np.float64)
+            for _, mod in ordered_models
+        ]
         means = np.array([np.mean(diff) for diff in diffs])
         evals = np.array(
             [int(mod.attrs["n_evals"]) for _, mod in ordered_models], dtype=np.int64

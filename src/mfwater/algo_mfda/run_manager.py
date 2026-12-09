@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import secrets
 import subprocess
 import time
 from collections.abc import Sequence
@@ -408,11 +409,8 @@ def prepare_run(args: argparse.Namespace) -> tuple[Path, dict[str, Any], bool]:
         archive_config(workdir, args.config)
         return workdir, settings, True
 
-    seed = (
-        int(args.seed)
-        if args.seed is not None
-        else int(np.random.SeedSequence().entropy)
-    )
+    # 128 random bits from the OS, as np.random.SeedSequence draws without a seed
+    seed = int(args.seed) if args.seed is not None else secrets.randbits(128)
     settings = build_settings(args, seed)
     workdir.mkdir(parents=True, exist_ok=True)
     write_manifest(manifest, settings)

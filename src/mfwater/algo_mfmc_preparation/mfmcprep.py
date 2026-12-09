@@ -50,7 +50,10 @@ def multifidelity_preparation(args: argparse.Namespace) -> int:
                     "To compute the correlation we need the same number of samples from each model!"
                 )
 
-        diffs = np.array([mod["diffusion_coeff"][:] for _, mod in model_items])
+        # float32 in the paper-I files; the statistics are computed in float64
+        diffs = np.array(
+            [mod["diffusion_coeff"][:] for _, mod in model_items], dtype=np.float64
+        )
         mean, std, rho = mfmc_core.model_statistics(diffs)
 
         # compute everything first, write afterwards: a failure leaves the file intact
