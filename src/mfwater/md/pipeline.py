@@ -630,7 +630,7 @@ class MDForwardModel:
     ``PATH`` (on Marvin: ``module load LAMMPS/23Jun2022-foss-2022a-kokkos``).
     The TRAVIS input is the user's template
     ``algo_chemical_model/data/travis_input_msd.txt`` (fixed cell, 1000 fs
-    between frames, atom ``#2`` = molecular centre of mass, confirmed by the
+    between frames, atom ``#2`` = molecular center of mass, confirmed by the
     user). MFDA writes a patched copy into ``msd/`` that reads
     the frames and correlation depth of the protocol; the shared template is not
     modified. Run lengths, dump interval and the TRAVIS settings are those of

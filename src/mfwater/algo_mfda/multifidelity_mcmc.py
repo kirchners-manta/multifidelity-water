@@ -461,7 +461,7 @@ def proposal_kernel(
     Parameters
     ----------
     kernel_means : np.ndarray
-        Centre of the Gaussian (current sample, or ``mu`` for the initial sample).
+        Center of the Gaussian (current sample, or ``mu`` for the initial sample).
     kernel_noise : np.ndarray
         Standard deviations, same shape as ``kernel_means``.
     rng : np.random.Generator
