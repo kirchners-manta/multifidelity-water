@@ -3,6 +3,8 @@ Pure multifidelity Monte Carlo (MFMC) mathematics.
 
 This module contains the numerics of the MFMC framework of paper I (Froembgen et al.,
 J. Chem. Phys. 164, 024504 (2026)) and its Supporting Information (SI), Algorithms 2-4.
+The MFMC scheme is based on the work of Peherstorfer et al.,
+https://doi.org/10.1137/15M1046472.
 It operates on plain NumPy ``float64`` arrays only: there is no HDF5 access and no other
 I/O, so it can be used by the legacy command line algorithms as well as by automated
 workflows. The functions trust their callers: arguments are assumed to match the type

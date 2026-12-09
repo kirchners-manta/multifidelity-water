@@ -31,7 +31,8 @@ def calc_box_size(
         Number of molecules in the box.
     orthoboxy_shape : bool
         If True, the box is tetragonal with ``lx = ly != lz`` and
-        ``lz / lx = constants.ORTHOBOXY_RATIO`` (OrthoBoXY simulations).
+        ``lz / lx = constants.ORTHOBOXY_RATIO`` (OrthoBoXY simulations, see
+        https://doi.org/10.1021/acs.jpcb.3c04492).
         If False, the box is cubic.
     rho : float, optional
         Density of the box, by default 0.997 g/cm^3 (for water at 298.15 K).

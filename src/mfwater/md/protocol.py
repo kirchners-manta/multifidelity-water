@@ -176,7 +176,9 @@ MFDA_PROTOCOL = MDProtocol(
 
 #: Paper-I protocol: 1 ns + 2 ns (the paper-I ``run 2000000`` after the first run
 #: ends at absolute step 3 000 000), caps 100/1000, depth 600, all frames read
-#: (the paper-I post-processing inputs leave the frame answer blank).
+#: (the paper-I post-processing inputs leave the frame answer blank: 2001 frames
+#: including frame 0). The non-comment lines of the TRAVIS inputs generated for
+#: this protocol equal the paper-I post-processing inputs.
 PAPER1_PROTOCOL = MDProtocol(
     name="paper1",
     lammps_template=DATA_DIR / "input_paper1.lmp",

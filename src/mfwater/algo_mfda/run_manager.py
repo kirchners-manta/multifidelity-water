@@ -744,6 +744,11 @@ def required_cpus(args: argparse.Namespace) -> int:
     int
         ``chains * max_l(R_l * calc_cpus(N_l))``. Without replicas this is
         ``chains * calc_cpus(N_1)`` with ``N_1`` the largest molecule number.
+        For example, ``--molecules 1024 128 32 --replicas 4 1 1 --chains 3``
+        needs ``3 * max(4 * 8, 1 * 2, 1 * 1) = 96`` cores, which is one node of
+        Marvin (96 cores). ``mfda-ncpu`` prints this number; a run that needs
+        more cores than one node has is spread over several nodes by
+        ``mfda-jobscript``.
 
     Raises
     ------

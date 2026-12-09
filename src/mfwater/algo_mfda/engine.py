@@ -201,7 +201,14 @@ class MFDAConfig:
     likelihood_widths : tuple[float, ...]
         Likelihood width ``t_l`` per level (level 1 first), in
         1e-9 m^2/s. No default: ``0`` is a legal value, the choice is the caller's.
-        The posterior sampled on level 1 is the one with ``t_1``.
+        The posterior sampled on level 1 is the one with ``t_1``. The widths on the
+        coarser levels change only the efficiency of the sampler, not this
+        posterior. The width is a setting of the sampler and not a measured MD
+        noise. The recommended choice is ``t_1 = 0`` and, on the coarse levels,
+        ``t_l`` equal to twice the standard deviation of the MD noise of one run:
+        0, 0.17 and 0.30 for ``N`` = 1024, 128 and 32 molecules (MD noise 0.085
+        and 0.15, from 1 ns runs). The widths and the replicas ``R_l`` are
+        independent settings, and neither is derived from data.
     fs_corrections : tuple[float, ...]
         Finite-size correction ``C_l`` added to ``D`` per level (level 1 first),
         in 1e-9 m^2/s.
@@ -822,6 +829,10 @@ def log_likelihood(
     2000, doi 10.1039/B005319H) and differ systematically between studies. Their
     errors therefore do not average out as for independent measurements of one
     true value, and the standard error would understate the uncertainty.
+
+    The diffusion coefficient ``D`` itself is cached by the forward model
+    (:mod:`mfwater.md.cache`). The width ``t_l`` and the correction ``C_l`` are
+    applied afterwards, here, so that changing them needs no new simulation.
 
     Parameters
     ----------

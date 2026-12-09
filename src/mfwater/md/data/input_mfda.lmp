@@ -1,4 +1,4 @@
-# created by fftool, adapted for MFDA restarts (see md_pipeline.py)
+# created by fftool, adapted for MFDA restarts (see mfwater/md/pipeline.py)
 # Identical to algo_chemical_model/data/input.lmp except for the 'restart' command
 # and 'run ... upto' (a resumed run stops at the same absolute timestep).
 

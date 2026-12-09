@@ -70,6 +70,39 @@ def chemical_model_prep(args: argparse.Namespace) -> int:
     int
         Exit code, ``0`` for success.
 
+    Notes
+    -----
+    The number ``n_max`` of parameter sets drawn is the maximum number of
+    evaluations of all models. A model with ``n < n_max`` evaluations uses the first
+    ``n`` of them, so the samples of a model are a subset of those of the next coarser
+    one.
+
+    This step adds to the input file (``h5dump -n 1 <file>``), next to everything that
+    ``build`` wrote:
+
+    - attribute ``models/seed``, the seed of the random number generator, so that the
+      sampled parameters and seeds can be reproduced,
+    - dataset ``models/lj_params``, shape ``(2, n_max)``, rows epsilon and sigma of the
+      O-O pair,
+    - dataset ``models/seeds``, shape ``(2, n_max)``, rows packmol and LAMMPS velocity
+      seeds,
+    - dataset ``models/charges``, shape ``(2, n_max)``, the partial charges of the
+      oxygen (row 0) and hydrogen (row 1) atoms,
+    - root attribute ``last_algo``, now ``"chemmodel-prep"``.
+
+    The evaluations are created in ``<models_dir>/model_k/eval_j``, each with the
+    simulation input folder ``siminp`` (LAMMPS input files and a run script for the
+    Marvin cluster). The simulations, TRAVIS and msdiff are run by the user afterwards;
+    with ``--orthoboxy`` the TRAVIS and msdiff analyses must be adjusted to the
+    tetragonal box.
+
+    The step cannot be repeated on the same input file, because it would draw new
+    random parameters: it is refused when the datasets exist. It is also refused when
+    the ``siminp``, ``simout`` or ``msd`` directory of an evaluation exists already
+    (nothing is deleted or overwritten), so use a new ``--models-dir`` for every phase
+    and pass the same directory to ``chemmodel-post``. ``fftool`` and ``packmol`` are
+    called without a shell.
+
     Raises
     ------
     RuntimeError
@@ -232,6 +265,23 @@ def chemical_model_post(args: argparse.Namespace) -> int:
     -------
     int
         Exit code, ``0`` for success.
+
+    Notes
+    -----
+    This step adds to the input file, next to what the earlier steps wrote:
+
+    - attribute ``models/model_k/computation_time``, the mean cost per evaluation in
+      core-seconds (the LAMMPS ``Total wall time`` times the number of MPI ranks, read
+      from the log of that evaluation only),
+    - dataset ``models/model_k/diffusion_coeff``, shape ``(n_evals,)``, in
+      1e-12 m^2/s,
+    - root attribute ``last_algo``, now ``"chemmodel-post"``.
+
+    The partial charges in the LAMMPS logs are compared with ``models/charges`` too
+    (files of the old format without charges skip this check with a warning).
+
+    The step can be repeated on the same input file: the existing attribute and dataset
+    are overwritten with the new values (the number of evaluations must not change).
 
     Raises
     ------

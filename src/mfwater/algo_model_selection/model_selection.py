@@ -32,6 +32,29 @@ def select_optimal_models(args: argparse.Namespace) -> int:
     int
         Exit code, ``0`` for success.
 
+    Notes
+    -----
+    The output file holds the same attributes and datasets as the input file. Only the
+    ``models/model_k`` groups of the selected models are copied, renamed as described
+    above, and ``models/n_models`` is set to the number of selected models. The input
+    file is not changed.
+
+    Examples
+    --------
+    ``mfwater -a model-select -i big.hdf5 -o selected_models.hdf5`` on the file of
+    :func:`mfwater.algo_mfmc_preparation.multifidelity_preparation` (six models) prints,
+    for example::
+
+        Optimal models selected and saved to 'selected_models.hdf5':
+        Model        Mols         Evals          Mean           Std
+        -----------------------------------------------------------
+        model_1      1024          1000   2281.568604    666.583191
+        model_2        64          1000   1900.939941    575.116638
+        model_3        32          1000   1772.538452    507.623077
+
+    Of the six models, three were kept: the previous models 1, 5 and 6, where the
+    latter two are renamed ``model_2`` and ``model_3``.
+
     Raises
     ------
     FileExistsError

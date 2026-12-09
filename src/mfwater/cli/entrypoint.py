@@ -41,7 +41,11 @@ def console_entry_point(argv: Sequence[str] | None = None) -> int:
     """
     args = parse_args(parser(), argv)
 
-    if args.algorithm == "build":
+    if args.algorithm == "mfmc-run":
+        return mfmc_run(args)
+    elif args.algorithm == "mfmc-jobscript":
+        return mfmc_jobscript(args)
+    elif args.algorithm == "build":
         return build_default_input(args)
     elif args.algorithm == "chemmodel-prep":
         return chemical_model_prep(args)
@@ -57,15 +61,11 @@ def console_entry_point(argv: Sequence[str] | None = None) -> int:
         return multifidelity_monte_carlo(args)
     elif args.algorithm == "markov-chain":
         return markov_chain_eval(args)
-    elif args.algorithm == "mfda-smoke":
-        return mfda_smoke(args)
-    elif args.algorithm == "mfda-ncpu":
-        return mfda_ncpu(args)
     elif args.algorithm == "mfda-jobscript":
         return mfda_jobscript(args)
-    elif args.algorithm == "mfmc-run":
-        return mfmc_run(args)
-    elif args.algorithm == "mfmc-jobscript":
-        return mfmc_jobscript(args)
+    elif args.algorithm == "mfda-ncpu":
+        return mfda_ncpu(args)
+    elif args.algorithm == "mfda-smoke":
+        return mfda_smoke(args)
     else:
         raise ValueError(f"Unknown algorithm: {args.algorithm}")  # pragma: no cover

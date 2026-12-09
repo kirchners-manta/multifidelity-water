@@ -6,8 +6,13 @@ is not visible to it.
 
 One MD evaluation of ``(N, theta)`` gives a noisy diffusion coefficient. The
 mean of ``R`` independent evaluations (replicas: same parameters, different
-seeds) has a smaller noise. ``R`` is the number ``R_l`` of the SI for the level
+seeds) has a smaller noise: for independent runs of equal variance, the standard
+deviation of the mean is smaller than that of one run by the factor
+``sqrt(R)``. ``R`` is the number ``R_l`` of the SI for the level
 with ``N_l = N``, and the mean is the last step of ``ForwardModelEval`` (SI).
+The likelihood is unchanged and applied to the mean. The replicas ``R_l`` and
+the likelihood widths ``t_l`` are independent settings, and neither is derived
+from data.
 :class:`ReplicatedForwardModel` returns this mean and runs the replicas at the
 same time, so that they cost core-hours but little additional wall time.
 
@@ -19,7 +24,9 @@ stores the individual values; the mean is formed when the value is requested.
 
 Concurrency: the replicas run in threads of the calling process. This is
 sufficient because the MD forward model spends its time in external programs
-(LAMMPS, TRAVIS, msdiff), which are child processes. The forward models keep
+(LAMMPS, TRAVIS, msdiff), which are child processes. TRAVIS and msdiff are
+serial programs: every replica (and every chain) starts its own after its own
+LAMMPS run has ended. The forward models keep
 per-call state (cost, attempt directory, counters). Therefore every replica
 index has its own forward model and its own cache object (a *lane*); replica
 ``r`` only ever uses lane ``r``, so two threads never share an object.

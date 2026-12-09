@@ -35,9 +35,23 @@ export PATH="${SHIM}:$HOME/bin:$PATH"   # fftool, packmol, travis
 [lammps]
 # Several chains (and the replicas of one chain) call mpirun concurrently. Open MPI would bind each mpirun to the
 # same first cores, hence --bind-to none.
+# Test record (not a guarantee): Slurm job 29557607 (2026-12-08, code version a96b9d0, cubic boxes)
+# ran 3 chains with 3 replicas each, with 2 MPI ranks per MD run for N = 128 and 1 rank for N = 32.
+# All MD runs started `mpirun --bind-to none` concurrently in one allocation of 18 tasks and ended
+# with exit code 0. The wall times were those of single runs (23 to 29 min for N = 128, 9 to 11 min
+# for N = 32). The diffusion coefficients of the 30 runs were identical to those of the same runs
+# started through srun in jobs 29544309 and 29544310 (2026-12-07, 2 nodes each, cubic boxes).
+# Not tested: runs with 8 MPI ranks and replicas through concurrent mpirun. Orthoboxy boxes were
+# not tested with mpirun either (only cubic boxes).
 cmd = "mpirun --bind-to none -np {ncpu} lmp -i {input}"
 # Optional. Used instead of cmd when a run needs more than one node. -N1 keeps each MD run on
-# one node. Tested with job 29541810 (2026-12-07); --mpi=pmi2 fails with this LAMMPS module
-# (MPI_Init). Limitations: TRAVIS and msdiff still run in the batch step on the first node;
-# a run waits when no node has enough free tasks.
+# one node. Test record (not a guarantee): Slurm job 29541810 (2026-12-07, 2 nodes with 4 tasks
+# each, module LAMMPS/23Jun2022-foss-2022a-kokkos) ran four concurrent 2-rank runs, two per node,
+# and all ended with exit code 0. The srun option --mpi=pmi2 fails in MPI_Init with this LAMMPS
+# module. The runs print harmless PMIx messages to stderr. The jobs 29544309 and 29544310
+# (2026-12-07, 2 nodes each, cubic boxes) also ran through srun and covered N = 1024 with 8 MPI
+# ranks. Not tested: 8-rank runs with replicas started by concurrent mpirun (see cmd above).
+# Limitations: TRAVIS and msdiff are not started through this command, so they run in the batch
+# step on the first node; srun waits when no node has enough free tasks, so an MD run can start
+# later than the other replicas of its evaluation.
 cmd_multi_node = "srun --exact -N1 -n {ncpu} --mpi=pmix lmp -i {input}"

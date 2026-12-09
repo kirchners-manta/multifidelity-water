@@ -17,7 +17,8 @@ def mfmc_jobscript(args: argparse.Namespace) -> int:
     with :func:`build_config`. ``--ntasks`` is the
     ``total_cpus`` of the run TOML, which must be given explicitly and fit on one node.
     Submitting the script several times runs several jobs on the same run directory
-    (they share the work, see the README).
+    (they share the work: the jobs claim evaluations with files in ``cache/``, see
+    :mod:`mfwater.md.pool`).
 
     Parameters
     ----------

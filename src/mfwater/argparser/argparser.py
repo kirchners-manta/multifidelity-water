@@ -474,6 +474,8 @@ def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
         "-a",
         type=str,
         choices=[
+            "mfmc-run",
+            "mfmc-jobscript",
             "build",
             "chemmodel-prep",
             "chemmodel-post",
@@ -482,11 +484,9 @@ def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
             "eval-estimator",
             "mfmc",
             "markov-chain",
-            "mfda-smoke",
-            "mfda-ncpu",
             "mfda-jobscript",
-            "mfmc-run",
-            "mfmc-jobscript",
+            "mfda-ncpu",
+            "mfda-smoke",
         ],
         dest="algorithm",
         help="R|Which algorithm to execute.",
@@ -499,7 +499,7 @@ def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
         dest="config",
         metavar="CONFIG_FILE",
         default=None,
-        help="R|Configuration file in TOML format. Its keys are the option names (e.g. 'molecules = [1000, 500, 100]', 'orthoboxy = true'). Options in the file override those on the command line, except that '-a' must not contradict the 'algorithm' key (see README).",
+        help="R|Configuration file in TOML format. Its keys are the option names (e.g. 'molecules = [1000, 500, 100]', 'orthoboxy = true'). Options in the file override those on the command line, except that '-a' must not contradict the 'algorithm' key. A flag set to false in the file does not switch off a flag given on the command line. The file wins on purpose, because it is the record of the run (a copy is stored in the --workdir of 'markov-chain').",
     )
     p.add_argument(
         "-i",
@@ -515,7 +515,7 @@ def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
         dest="output",
         metavar="OUTPUT_FILE",
         default="default.hdf5",
-        help="R|Output file in HDF5 format.",
+        help="R|Output file in HDF5 format (suffix .hdf5 recommended).",
     )
     p.add_argument(
         "-p",
@@ -524,13 +524,13 @@ def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
         dest="params",
         choices=["lj", "q", "lj-q"],
         default="lj",
-        help="R|Which parameters to be perturbed in the simulations.\n'lj' for Lennard-Jones parameters, 'q' for partial charges.",
+        help="R|Which parameters to be perturbed in the simulations; the others stay at their OPC3 values.\n'lj' for Lennard-Jones parameters, 'q' for the oxygen partial charge (q_H = -q_O/2), 'lj-q' for both. Paper I never perturbs both at once.",
     )
     p.add_argument(
         "-z",
         "--orthoboxy",
         default=False,
-        help="R|Whether to use tetragonal boxes (in OrthoBoXY shape) for the models.",
+        help="R|Whether to use tetragonal boxes (in OrthoBoXY shape, https://doi.org/10.1021/acs.jpcb.3c04492) for the models instead of cubic boxes (default). The TRAVIS and msdiff analyses must be adjusted to the non-cubic box.",
         action="store_true",
         dest="orthoboxy",
     )
@@ -566,7 +566,7 @@ def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
         dest="budget",
         default=0,
         action=action_not_less_than(0),
-        help="R|Computational budget required for the estimator.",
+        help="R|Computational budget required for the estimator, in core-seconds (the unit of the cost w of a model).",
     )
     p.add_argument(
         "--mcchainlength",
@@ -600,7 +600,7 @@ def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
         default=None,
         action=action_not_less_than(0),
         nargs="+",
-        help="R|Only for 'markov-chain': width t_k added to the likelihood per level (not the MD noise itself), in 1e-9 m^2/s, level 1 (finest) first. One value per level (len(--molecules) values); 0 is allowed. Required, there is no default.",
+        help="R|Only for 'markov-chain': width t_l added to the likelihood per level (not the MD noise itself), in 1e-9 m^2/s, level 1 (finest) first. One value per level (len(--molecules) values); 0 is allowed. Required, there is no default. The width is a setting of the sampler. The recommended choice is t_1 = 0 on the finest level and t_l equal to twice the standard deviation of the MD noise of one run on the coarse levels: 0, 0.17, 0.30 for N = 1024, 128, 32 molecules (MD noise 0.085 and 0.15 from 1 ns runs). The widths on the coarse levels change only the efficiency, not the posterior sampled on level 1. --replicas and --likelihood-widths are independent settings, and neither is derived from data.",
     )
     p.add_argument(
         "--fs-correction",
@@ -608,7 +608,7 @@ def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
         dest="fs_correction",
         choices=["yeh-hummer", "none"],
         default=None,
-        help="R|Only for 'markov-chain': finite-size correction C_k added to the simulated D on every level. 'yeh-hummer': C = xi k_B T / (6 pi eta L) with constant T = 298.15 K and eta = 0.89e-3 Pa s (zero for --orthoboxy); 'none': C = 0. Required, there is no default.",
+        help="R|Only for 'markov-chain': finite-size correction C_l added to the simulated D on every level. 'yeh-hummer': C = xi k_B T / (6 pi eta L) with constant T = 298.15 K and eta = 0.89e-3 Pa s (zero for --orthoboxy); 'none': C = 0. Required, there is no default.",
     )
     p.add_argument(
         "--replicas",
@@ -617,7 +617,7 @@ def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
         default=None,
         action=action_not_less_than(1),
         nargs="+",
-        help="R|Only for 'markov-chain': number of independent MD replicas per forward evaluation on each level, level 1 (finest) first. The replicas of one evaluation (same parameters, different seeds) run concurrently and the chain uses their mean D. One value per level (len(--molecules) values), each >= 1. If omitted, one replica on every level.",
+        help="R|Only for 'markov-chain': number of independent MD replicas per forward evaluation on each level, level 1 (finest) first. The replicas R_l of one evaluation (same parameters, different seeds) run concurrently and the chain uses their mean D. For runs of equal variance, the standard deviation of the mean is smaller than that of one run by sqrt(R_l); the likelihood is unchanged and applied to the mean. One value per level (len(--molecules) values), each >= 1. If omitted, one replica on every level.",
     )
     p.add_argument(
         "--overwrite",
@@ -646,7 +646,7 @@ def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
         dest="rmse_cost",
         choices=["calibration", "performance"],
         default=None,
-        help="R|Costs w_i used for the RMSE and gamma of the MFMC estimator: 'calibration' (the costs the allocation was based on) or 'performance' (costs measured in the evaluation run). If omitted, the algorithm's default is used: 'performance' for 'mfmc' (reproduces paper I).",
+        help="R|Costs w_i used for the RMSE and gamma of the MFMC estimator: 'calibration' (the costs the allocation was based on) or 'performance' (costs measured in the evaluation run). If omitted, the algorithm's default is used: 'performance' for 'mfmc' (reproduces paper I), 'calibration' for 'mfmc-run'.",
     )
     p.add_argument(
         "--forward-model",
@@ -770,7 +770,7 @@ def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
         dest="replay_from",
         metavar="HDF5_FILE",
         default=None,
-        help="R|'mfmc-run': use the stored parameters and seeds (/models/lj_params, charges, seeds) of this paper-I-format calibration file instead of drawing samples; the MD runs are done again.",
+        help="R|'mfmc-run': use the stored parameters and seeds (/models/lj_params, charges, seeds) of this paper-I-format calibration file instead of drawing samples; the MD runs are done again. Without a charges dataset in the file, the OPC3 charge is used.",
     )
     p.add_argument(
         "--replay-performance-from",
@@ -818,6 +818,10 @@ def config_to_argv(p: argparse.ArgumentParser, options: dict[str, Any]) -> list[
         Mapping from option name to value, as read from the TOML file. A key is
         either the destination name (e.g. ``n_molecules``) or the name of a
         long option (e.g. ``molecules``); ``-`` and ``_`` are interchangeable.
+
+    A flag (``store_true`` option) set to ``false`` in the file emits no
+    token. It therefore does not switch off the same flag given on the
+    command line.
 
     Returns
     -------
@@ -874,6 +878,8 @@ def parse_args(
     The configuration file is read after the first pass over the command line.
     Its options are appended to the command line and parsed again, so they
     override the options given on the command line (as in the AIMD setup tool).
+    The file wins on purpose: it is the record of what was run, and
+    ``markov-chain`` stores a copy of it in its ``--workdir``.
     The algorithm is the exception: ``-a`` and the ``algorithm`` key must agree,
     because a silent override could start a run instead of the command meant.
     A helper of `HELPER_ALGORITHMS` given with ``-a`` is accepted together with

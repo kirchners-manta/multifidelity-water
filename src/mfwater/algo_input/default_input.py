@@ -44,6 +44,31 @@ def build_default_input(args: argparse.Namespace) -> int:
     int
         Exit code, ``0`` for success.
 
+    Notes
+    -----
+    The file written by this step contains (inspect it with ``h5dump -n 1 <file>``):
+
+    - root attribute ``last_algo`` (name of the last executed algorithm, ``"build"``
+      here; later steps check it to decide whether they may run on the file),
+    - group ``models`` with attribute ``n_models``,
+    - groups ``models/model_k`` (k = 1 ... n_models) with attributes ``n_molecules`` and
+      ``n_evals`` (molecules and evaluations of the model).
+
+    A repeated run replaces the file only after confirmation or with ``--overwrite``,
+    otherwise it is refused (see above). The suffix ``.hdf5`` is recommended for ``-o``.
+
+    Examples
+    --------
+    ``mfwater -a build --models 3 --molecules 128 64 32 --evals 50 50 50 -o input.hdf5``
+    creates ``input.hdf5`` and prints::
+
+        Input file 'input.hdf5' created with the following settings:
+        Model        Mols         Evals
+        -------------------------------
+        model_1       128            50
+        model_2        64            50
+        model_3        32            50
+
     Raises
     ------
     RuntimeError

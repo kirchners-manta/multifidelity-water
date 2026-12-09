@@ -38,6 +38,33 @@ def evaluate_estimator(args: argparse.Namespace) -> int:
     int
         Exit code, ``0`` for success.
 
+    Notes
+    -----
+    The step writes the root attribute ``last_algo`` (``"eval-estimator"``) and the
+    attribute ``models/budget`` (core-seconds). In every model group it writes ``alpha``
+    and the new ``n_evals``, and renames ``n_evals``, ``mean``, ``std``,
+    ``computation_time`` and ``diffusion_coeff`` to the ``_initial`` names listed above
+    (``computation_time`` stays in place as well, and ``correlation`` and
+    ``n_molecules`` are unchanged). In the ``models`` group ``lj_params``, ``seeds`` and
+    ``charges`` are renamed to ``lj_params_initial``, ``seeds_initial`` and
+    ``charges_initial``.
+
+    Because of the renaming, the step cannot be repeated on the same input file. After
+    it, ``chemmodel-prep`` and ``chemmodel-post`` must be run again (with a new
+    ``--models-dir``) for the optimal numbers of evaluations.
+
+    Examples
+    --------
+    ``mfwater -a eval-estimator -i selected_models.hdf5 --budget 1000000`` prints, for
+    example::
+
+        Estimated optimal number of evaluations:
+        Model        Mols  Evals(init.)   Mean(init.)    Std(init.)   Evals(opt.)
+        -------------------------------------------------------------------------
+        model_1      1024          1000   2281.568604    666.583191             7
+        model_2        64          1000   1900.939941    575.116638            36
+        model_3        32          1000   1772.538452    507.623077           278
+
     Raises
     ------
     ValueError
