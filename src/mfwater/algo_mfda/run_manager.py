@@ -13,8 +13,12 @@ What :func:`markov_chain_eval` does, in order:
    (restart). In both cases it keeps a copy of the configuration file given
    with ``-c`` in the run directory.
 2. :func:`run_chains` runs the unfinished chains at the same time, each in its
-   own process. If only one chain is left to run, it runs in the calling
-   process. For each chain, :func:`_run_one_chain` builds the configuration,
+   own process. The processes are started with the ``spawn`` method on every
+   platform: each one is a new Python interpreter that receives the
+   environment of the calling process at that moment (``PATH``, the SLURM
+   variables) and gets everything else through the arguments of
+   :func:`_run_one_chain`. If only one chain is left to run, it runs in the
+   calling process. For each chain, :func:`_run_one_chain` builds the configuration,
    the forward model with its cache and the random number generator
    ``default_rng([seed, chain])``, runs the sampler and writes
    ``chain_{c:03d}.hdf5``.
@@ -42,6 +46,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing
 import os
 import secrets
 import subprocess
@@ -578,6 +583,12 @@ def run_chains(
     Chains whose HDF5 file already exists are not rerun. A failing chain does
     not stop the others; failures are reported after all chains ended.
 
+    Several chains run in worker processes started with the ``spawn``
+    method. The platform default would make the environment of a worker
+    depend on the Python version: since Python 3.14 the default on Linux is
+    ``forkserver``, whose workers keep the environment of the first pool of
+    the process, so a ``PATH`` changed later would not reach them.
+
     Parameters
     ----------
     workdir : Path
@@ -614,7 +625,8 @@ def run_chains(
             print(f"Chain {todo[0]:03d} failed: {exc!r}")
             failed[todo[0]] = repr(exc)
     elif todo:
-        with ProcessPoolExecutor(max_workers=len(todo)) as pool:
+        ctx = multiprocessing.get_context("spawn")
+        with ProcessPoolExecutor(max_workers=len(todo), mp_context=ctx) as pool:
             futures = {
                 pool.submit(_run_one_chain, c, settings, str(workdir)): c for c in todo
             }
