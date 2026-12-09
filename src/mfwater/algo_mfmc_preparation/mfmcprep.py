@@ -33,7 +33,8 @@ def multifidelity_preparation(args: argparse.Namespace) -> int:
     Raises
     ------
     ValueError
-        If the models do not all have the same number of evaluations.
+        If the models do not all have the same number of evaluations, or a diffusion
+        coefficient is not finite.
     """
     check_input_file(args.input, args.algorithm)
 
@@ -54,6 +55,10 @@ def multifidelity_preparation(args: argparse.Namespace) -> int:
         diffs = np.array(
             [mod["diffusion_coeff"][:] for _, mod in model_items], dtype=np.float64
         )
+        # A NaN (e.g. from a failed msdiff fit) would give a NaN correlation, and model
+        # selection would then drop that model silently.
+        if not np.all(np.isfinite(diffs)):
+            raise ValueError("The diffusion coefficients contain non-finite values.")
         mean, std, rho = mfmc_core.model_statistics(diffs)
 
         # compute everything first, write afterwards: a failure leaves the file intact
