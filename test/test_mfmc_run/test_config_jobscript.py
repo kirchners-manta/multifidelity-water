@@ -307,7 +307,7 @@ def test_mfmc_jobscript_errors(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     run = write_toml(tmp_path)
     no_cpus = tmp_path / "nocpus.toml"
     no_cpus.write_text(
-        "\n".join(l for l in run.read_text().splitlines() if "total_cpus" not in l)
+        "\n".join(ln for ln in run.read_text().splitlines() if "total_cpus" not in ln)
     )
     with pytest.raises(ValueError, match="total_cpus"):
         console_entry_point(

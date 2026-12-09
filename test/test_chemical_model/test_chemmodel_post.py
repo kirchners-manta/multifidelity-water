@@ -50,6 +50,6 @@ def test_chemmodel_post_msdiff_layouts(tmp_path: Path, layout: str) -> None:
         os.chdir(cwd)
     assert rc == 0
     with h5py.File(tmp_path / "in.hdf5", "r") as f:
-        for name, mod in f["models"].items():
+        for mod in f["models"].values():
             if isinstance(mod, h5py.Group):
                 assert mod["diffusion_coeff"][:] == pytest.approx(expected, rel=1e-6)

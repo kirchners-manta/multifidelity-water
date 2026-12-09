@@ -23,7 +23,6 @@ from mfwater.algo_mfda.multifidelity_mcmc import (
     acceptance_probability,
     log_likelihood,
     mfda_estimator,
-    proposal_kernel,
 )
 from mfwater.argparser import constants
 
@@ -42,21 +41,21 @@ class ToyModel:
 
 def make_args(**kw: object) -> argparse.Namespace:
     """Namespace with valid defaults."""
-    d: dict[str, object] = dict(
-        n_models=3,
-        n_molecules=[64, 32, 16],
-        n_mc_subchain_lengths=[2, 3],
-        n_mc_chain_length=6,
-        n_mc_burnin=0,
-        likelihood_widths=[0.0, 0.0, 0.0],
-        fs_correction="none",
-        n_replicas=None,
-        orthoboxy=False,
-        params="lj",
-        seed=1,
-        output="out.hdf5",
-        print_level=0,
-    )
+    d: dict[str, object] = {
+        "n_models": 3,
+        "n_molecules": [64, 32, 16],
+        "n_mc_subchain_lengths": [2, 3],
+        "n_mc_chain_length": 6,
+        "n_mc_burnin": 0,
+        "likelihood_widths": [0.0, 0.0, 0.0],
+        "fs_correction": "none",
+        "n_replicas": None,
+        "orthoboxy": False,
+        "params": "lj",
+        "seed": 1,
+        "output": "out.hdf5",
+        "print_level": 0,
+    }
     d.update(kw)
     return argparse.Namespace(**d)
 
@@ -128,7 +127,7 @@ def test_seed_reproducibility() -> None:
     a, _ = run(seed=5)
     b, _ = run(seed=5)
     c, _ = run(seed=6)
-    for x, y in zip(a.samples, b.samples):
+    for x, y in zip(a.samples, b.samples, strict=True):
         np.testing.assert_array_equal(x, y)
     np.testing.assert_array_equal(a.estimator, b.estimator)
     assert not np.array_equal(a.samples[0], c.samples[0])
@@ -149,7 +148,7 @@ def test_rng_independent_of_caching(tmp_path: Path) -> None:
     r1 = run_chain(cfg, memo, rng1)
     rng2 = np.random.default_rng(3)
     r2 = run_chain(cfg, toy_forward, rng2)
-    for x, y in zip(r1.samples, r2.samples):
+    for x, y in zip(r1.samples, r2.samples, strict=True):
         np.testing.assert_array_equal(x, y)
     # identical RNG state afterwards: same number of draws
     assert rng1.random() == rng2.random()
@@ -385,15 +384,15 @@ def test_chemical_mh_uses_coarsest_level_settings() -> None:
 
 
 def test_likelihood_settings_validation() -> None:
-    kw: dict[str, Any] = dict(
-        molecules=(8, 4),
-        subchain_lengths=(1,),
-        means=np.zeros(3),
-        kernel_noise=np.ones(3),
-        free_mask=np.ones(3, dtype=bool),
-        chain_length=1,
-        n_burnin=0,
-    )
+    kw: dict[str, Any] = {
+        "molecules": (8, 4),
+        "subchain_lengths": (1,),
+        "means": np.zeros(3),
+        "kernel_noise": np.ones(3),
+        "free_mask": np.ones(3, dtype=bool),
+        "chain_length": 1,
+        "n_burnin": 0,
+    }
     MFDAConfig(
         **kw, likelihood_widths=(0.0, 0.0), fs_corrections=(0.0, 0.0)
     )  # 0 is legal
@@ -412,17 +411,17 @@ def test_every_free_mask_has_a_free_component() -> None:
 
 
 def test_replicas_validation() -> None:
-    kw: dict[str, Any] = dict(
-        molecules=(8, 4),
-        subchain_lengths=(1,),
-        means=np.zeros(3),
-        kernel_noise=np.ones(3),
-        free_mask=np.ones(3, dtype=bool),
-        chain_length=1,
-        n_burnin=0,
-        likelihood_widths=(0.0, 0.0),
-        fs_corrections=(0.0, 0.0),
-    )
+    kw: dict[str, Any] = {
+        "molecules": (8, 4),
+        "subchain_lengths": (1,),
+        "means": np.zeros(3),
+        "kernel_noise": np.ones(3),
+        "free_mask": np.ones(3, dtype=bool),
+        "chain_length": 1,
+        "n_burnin": 0,
+        "likelihood_widths": (0.0, 0.0),
+        "fs_corrections": (0.0, 0.0),
+    }
     # default: one replica on every level
     assert MFDAConfig(**kw).replicas == (1, 1)
     assert MFDAConfig(**kw, replicas=(4, 1)).replicas == (4, 1)

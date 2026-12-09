@@ -83,7 +83,7 @@ def test_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         d = np.array(
             [m[f"model_{k}/diffusion_coeff"][:] for k in (1, 2, 3, 4)], dtype=np.float64
         )
-        mean, std, rho = mfmc_core.model_statistics(d)
+        _, std, rho = mfmc_core.model_statistics(d)
         assert m["model_3"].attrs["correlation"] == pytest.approx(rho[2])
         assert m["model_1"].attrs["std"] == pytest.approx(std[0])
         cost = m["model_1"].attrs["computation_time"]

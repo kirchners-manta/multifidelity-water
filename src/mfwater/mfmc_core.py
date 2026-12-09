@@ -280,7 +280,7 @@ def mfmc_estimate(
     ValueError
         If a model has fewer samples than ``m_star`` requires.
     """
-    for i, (s, m) in enumerate(zip(samples, m_star)):
+    for i, (s, m) in enumerate(zip(samples, m_star, strict=True)):
         # Slicing [:m] of a shorter array would silently average fewer samples.
         if s.size < m:
             raise ValueError(f"Model {i} needs {int(m)} samples but provides {s.size}.")

@@ -54,8 +54,9 @@
   target-version = "py312"
 
 [tool.ruff.lint]
-  # same scope as the replaced tools: I = isort, UP = pyupgrade
-  select = ["I", "UP"]
+  # extend-select keeps ruff's default rules (E4, E7, E9, F); select would switch them off
+  # I = isort, UP = pyupgrade, B = likely bugs, NPY = NumPy deprecations
+  extend-select = ["I", "UP", "B", "NPY"]
 
 [tool.ruff.lint.isort]
   # fixed first-party package: detection otherwise depends on the checkout/environment

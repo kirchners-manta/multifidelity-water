@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import warnings
 from collections.abc import Sequence
+from contextlib import nullcontext
 from pathlib import Path
 
 import h5py
@@ -19,7 +20,7 @@ import numpy.typing as npt
 from ..algo_input import check_input_file, model_groups
 from ..argparser import constants
 from ..md.lammps_log import parse_lammps_log
-from ..md.system import calc_box_size, calc_cpus  # noqa: F401  (re-export)
+from ..md.system import calc_box_size, calc_cpus
 from ..msdiff_io import parse_msdiff_d_raw
 
 #: Datasets written by ``chemmodel-prep`` into the ``models`` group.
@@ -274,7 +275,7 @@ def chemical_model_post(args: argparse.Namespace) -> int:
             mod.attrs["computation_time"] = np.mean(comptimes)
             # add the diffusion coefficient to the model if it is not already present,
             # otherwise update it
-            if "diffusion_coeff" not in mod.keys():
+            if "diffusion_coeff" not in mod:
                 mod.create_dataset(
                     "diffusion_coeff", data=np.array(diffusion_coeffs, dtype=np.float32)
                 )
@@ -447,24 +448,21 @@ def _run_external(
     RuntimeError
         If the program fails; the message contains the end of its error output.
     """
-    stdin = open(stdin_file, encoding="utf-8") if stdin_file else None
-    try:
-        subprocess.run(
-            list(cmd),
-            cwd=cwd,
-            check=True,
-            capture_output=True,
-            stdin=stdin if stdin else subprocess.DEVNULL,
-            text=True,
-        )
-    except subprocess.CalledProcessError as exc:
-        raise RuntimeError(
-            f"Command {' '.join(cmd)!r} failed in {cwd} with exit code "
-            f"{exc.returncode}:\n{(exc.stderr or exc.stdout or '')[-500:]}"
-        ) from exc
-    finally:
-        if stdin:
-            stdin.close()
+    with open(stdin_file, encoding="utf-8") if stdin_file else nullcontext() as stdin:
+        try:
+            subprocess.run(
+                list(cmd),
+                cwd=cwd,
+                check=True,
+                capture_output=True,
+                stdin=stdin if stdin else subprocess.DEVNULL,
+                text=True,
+            )
+        except subprocess.CalledProcessError as exc:
+            raise RuntimeError(
+                f"Command {' '.join(cmd)!r} failed in {cwd} with exit code "
+                f"{exc.returncode}:\n{(exc.stderr or exc.stdout or '')[-500:]}"
+            ) from exc
 
 
 def setup_lammps_input(

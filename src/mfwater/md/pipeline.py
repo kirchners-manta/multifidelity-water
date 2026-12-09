@@ -29,6 +29,7 @@ import shlex
 import shutil
 import subprocess
 from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -145,30 +146,31 @@ def _run(
     """
     out_path = cwd / (stdout_name or f"{log_name}.out")
     err_path = cwd / f"{log_name}.err"
-    stdin_handle = open(stdin_file, encoding="utf-8") if stdin_file else None
-    try:
-        with (
-            open(out_path, "w", encoding="utf-8") as out,
-            open(err_path, "w", encoding="utf-8") as err,
-        ):
-            subprocess.run(
-                list(args),
-                cwd=cwd,
-                check=True,
-                stdin=stdin_handle if stdin_handle else subprocess.DEVNULL,
-                stdout=out,
-                stderr=err,
-            )
-    except subprocess.CalledProcessError as exc:
-        raise RuntimeError(
-            f"Command {' '.join(args)!r} failed with exit code {exc.returncode}. "
-            f"See {out_path} and {err_path}."
-        ) from exc
-    except FileNotFoundError as exc:
-        raise RuntimeError(f"Command {args[0]!r} not found (cwd {cwd}).") from exc
-    finally:
-        if stdin_handle:
-            stdin_handle.close()
+    with (
+        open(stdin_file, encoding="utf-8")
+        if stdin_file
+        else nullcontext() as stdin_handle
+    ):
+        try:
+            with (
+                open(out_path, "w", encoding="utf-8") as out,
+                open(err_path, "w", encoding="utf-8") as err,
+            ):
+                subprocess.run(
+                    list(args),
+                    cwd=cwd,
+                    check=True,
+                    stdin=stdin_handle if stdin_handle else subprocess.DEVNULL,
+                    stdout=out,
+                    stderr=err,
+                )
+        except subprocess.CalledProcessError as exc:
+            raise RuntimeError(
+                f"Command {' '.join(args)!r} failed with exit code {exc.returncode}. "
+                f"See {out_path} and {err_path}."
+            ) from exc
+        except FileNotFoundError as exc:
+            raise RuntimeError(f"Command {args[0]!r} not found (cwd {cwd}).") from exc
 
 
 def write_lammps_input(

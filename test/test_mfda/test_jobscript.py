@@ -96,7 +96,9 @@ def test_generated_script(in_tmp: Path) -> None:
     ):
         assert line in text
     # 2 chains x calc_cpus(64) tasks
-    ntasks = int(next(l for l in text.splitlines() if "--ntasks=" in l).split("=")[1])
+    ntasks = int(
+        next(ln for ln in text.splitlines() if "--ntasks=" in ln).split("=")[1]
+    )
     assert ntasks % 2 == 0 and ntasks >= 2
     assert "@" not in text.replace("${", "")  # no unfilled placeholder
 
@@ -323,7 +325,7 @@ def test_multi_node_warns_if_run_toml_sets_lammps_cmd(
     assert "    --lammps-cmd" not in text
     assert "#SBATCH --nodes=3\n" in text
     lines = capsys.readouterr().out.splitlines()
-    assert any(l.startswith("Warning:") and "single node" in l for l in lines)
+    assert any(ln.startswith("Warning:") and "single node" in ln for ln in lines)
 
 
 def test_one_node_ignores_multi_node_command(in_tmp: Path) -> None:

@@ -93,7 +93,10 @@ class MFDAConfig:
             raise ValueError(
                 "At least two levels are required (--molecules needs two or more values)."
             )
-        if any(a <= b for a, b in zip(self.molecules[:-1], self.molecules[1:])):
+        if any(
+            a <= b
+            for a, b in zip(self.molecules[:-1], self.molecules[1:], strict=False)
+        ):
             raise ValueError(
                 "Molecule numbers must be strictly descending (level 1 = finest), "
                 f"got {list(self.molecules)}."

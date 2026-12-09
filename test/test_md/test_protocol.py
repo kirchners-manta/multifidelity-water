@@ -317,7 +317,9 @@ def test_paper1_exact_input_is_the_paper_i_template(tmp_path: Path) -> None:
     write_lammps_input(p.lammps_template, out, THETA, int(MARVIN["seed"]), protocol=p)
     changed = [
         (a, b)
-        for a, b in zip(template.splitlines(), out.read_text().splitlines())
+        for a, b in zip(
+            template.splitlines(), out.read_text().splitlines(), strict=True
+        )
         if a != b
     ]
     keys = ("pair_coeff", "set type", "velocity all create", "read_data")

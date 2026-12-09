@@ -88,7 +88,7 @@ def test_run_without_replicas_matches_recorded_run(
     markov_chain_eval(parser().parse_args([*REF["argv"], "--workdir", str(wd), *extra]))
     new = run_summary(wd)
     assert new["combined_estimator"] == REF["combined_estimator"]
-    for c, (chain, ref) in enumerate(zip(new["chains"], REF["chains"])):
+    for c, (chain, ref) in enumerate(zip(new["chains"], REF["chains"], strict=True)):
         assert chain["datasets"] == ref["datasets"], f"chain {c}"
         assert chain["estimator"] == ref["estimator"], f"chain {c}"
         # same cache directories, keys, seeds and values: old caches stay valid

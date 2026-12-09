@@ -152,7 +152,9 @@ class MFMCRunConfig:
         """
         if len(self.molecules) < 2:
             raise ValueError("At least two models (--molecules) are needed.")
-        if any(a <= b for a, b in zip(self.molecules, self.molecules[1:])):
+        if any(
+            a <= b for a, b in zip(self.molecules, self.molecules[1:], strict=False)
+        ):
             raise ValueError(
                 f"--molecules must be strictly descending, got {list(self.molecules)}."
             )

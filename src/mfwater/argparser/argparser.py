@@ -273,15 +273,18 @@ class Formatter(argparse.HelpFormatter):  # pragma: no cover
             Help string with the default value appended when appropriate.
         """
         helper = action.help
-        if helper is not None and "%(default)" not in helper:
-            if action.default is not argparse.SUPPRESS:
-                defaulting_nargs = [argparse.OPTIONAL, argparse.ZERO_OR_MORE]
+        if (
+            helper is not None
+            and "%(default)" not in helper
+            and action.default is not argparse.SUPPRESS
+        ):
+            defaulting_nargs = [argparse.OPTIONAL, argparse.ZERO_OR_MORE]
 
-                if action.option_strings or action.nargs in defaulting_nargs:
-                    helper += "\n - default: %(default)s"
-                # uncomment if type is needed to be shown in help message
-                # if action.type:
-                #     helper += "\n - type: %(type)s"
+            if action.option_strings or action.nargs in defaulting_nargs:
+                helper += "\n - default: %(default)s"
+            # uncomment if type is needed to be shown in help message
+            # if action.type:
+            #     helper += "\n - type: %(type)s"
 
         return helper
 

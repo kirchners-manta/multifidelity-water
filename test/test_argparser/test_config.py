@@ -98,16 +98,22 @@ def test_config_false_flag_is_ignored(tmp_path: Path) -> None:
 def test_config_errors(tmp_path: Path, text: str) -> None:
     """Invalid configuration files are reported like invalid command lines"""
     cfg = write_config(tmp_path, text)
-    with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
-        with pytest.raises(SystemExit):
-            parse_args(p, ["-c", cfg])
+    with (
+        redirect_stdout(StringIO()),
+        redirect_stderr(StringIO()),
+        pytest.raises(SystemExit),
+    ):
+        parse_args(p, ["-c", cfg])
 
 
 def test_missing_config_file() -> None:
     """A missing configuration file is rejected"""
-    with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
-        with pytest.raises(SystemExit):
-            parse_args(p, ["-c", "does_not_exist.toml"])
+    with (
+        redirect_stdout(StringIO()),
+        redirect_stderr(StringIO()),
+        pytest.raises(SystemExit),
+    ):
+        parse_args(p, ["-c", "does_not_exist.toml"])
 
 
 def test_config_to_argv() -> None:
@@ -125,6 +131,9 @@ def test_print_level(tmp_path: Path) -> None:
     assert parse_args(p, []).print_level == 0
     cfg = write_config(tmp_path, "print_level = 1\n")
     assert parse_args(p, ["-c", cfg]).print_level == 1
-    with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
-        with pytest.raises(SystemExit):
-            parse_args(p, ["--print-level", "2"])
+    with (
+        redirect_stdout(StringIO()),
+        redirect_stderr(StringIO()),
+        pytest.raises(SystemExit),
+    ):
+        parse_args(p, ["--print-level", "2"])

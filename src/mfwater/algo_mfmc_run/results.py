@@ -151,7 +151,9 @@ def report_exclusions(
         Evaluations per model.
     """
     print(f"Evaluations without complete cost ({phase}):")
-    for k, (n, ex, m) in enumerate(zip(molecules, n_excluded, n_evals), start=1):
+    for k, (n, ex, m) in enumerate(
+        zip(molecules, n_excluded, n_evals, strict=True), start=1
+    ):
         print(
             f"  model_{k} (N={n}): {ex} of {m} evaluations without complete cost, "
             "excluded from w"
@@ -584,7 +586,7 @@ def write_summary(
             f"gamma_{basis}_cost", data=np.array([r.gammas[basis] for r in results])
         )
     grp = f.create_group("allocation")
-    for label, r in zip(labels, results):
+    for label, r in zip(labels, results, strict=True):
         g = grp.create_group(f"budget_{label}")
         g.create_dataset("selected_models", data=np.array([i + 1 for i in r.selected]))
         g.create_dataset("n_evals", data=r.m_star)

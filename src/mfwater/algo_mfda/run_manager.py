@@ -458,7 +458,7 @@ def _run_one_chain(
     forward = ReplicatedForwardModel(
         lambda: make_inner_model(settings, cache_dir),
         cache_dir,
-        dict(zip(config.molecules, config.replicas)),
+        dict(zip(config.molecules, config.replicas, strict=True)),
     )
     rng = np.random.default_rng([settings["seed"], chain])
 
