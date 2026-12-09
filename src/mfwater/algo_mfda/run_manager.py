@@ -414,15 +414,29 @@ def archive_config(workdir: Path, config: str | Path | None) -> None:
     if config is None:
         return
     content = Path(config).read_bytes()
-    k = 0
-    while True:
-        target = workdir / ("config.toml" if k == 0 else f"config_{k}.toml")
-        if not target.exists():
-            target.write_bytes(content)
-            return
-        if target.read_bytes() == content:
-            return
-        k += 1
+    # The copy is written completely to a temporary file and then linked to its
+    # final name: a reader never sees a partial file, and of several jobs that
+    # start together only one gets each name. A random name cannot collide with
+    # the leftover of a dead process or with a process of another node.
+    tmp = workdir / f".config.{uuid.uuid4().hex}.tmp"
+    try:
+        with open(tmp, "xb") as f:
+            f.write(content)
+            f.flush()
+            os.fsync(f.fileno())
+        k = 0
+        while True:
+            target = workdir / ("config.toml" if k == 0 else f"config_{k}.toml")
+            try:
+                # os.link fails if the target exists: nothing is overwritten
+                os.link(tmp, target)
+                return
+            except FileExistsError:
+                if target.read_bytes() == content:
+                    return
+                k += 1
+    finally:
+        tmp.unlink(missing_ok=True)  # missing if open failed
 
 
 def prepare_run(args: argparse.Namespace) -> tuple[Path, dict[str, Any], bool]:
