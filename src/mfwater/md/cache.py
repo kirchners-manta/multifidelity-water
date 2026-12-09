@@ -29,7 +29,6 @@ from .forward_model import (
     LEGACY_PROTOCOL,
     EvaluationKey,
     ForwardModel,
-    _check_theta,
     derive_seeds,
     evaluation_key,
     key_hash,
@@ -154,12 +153,10 @@ class CachedForwardModel:
         Raises
         ------
         ValueError
-            If ``theta`` or ``seeds`` are invalid or a stored result is
-            inconsistent.
+            If a stored result is inconsistent.
         RuntimeError
             If the wrapped model returns a non-finite value.
         """
-        theta = _check_theta(theta)
         key = self.make_key(n_molecules, theta, seeds)
         cached = self._lookup(key)
         if cached is not None:
@@ -209,10 +206,9 @@ class CachedForwardModel:
         Raises
         ------
         ValueError
-            If ``theta`` or ``seeds`` are invalid or a stored result is
-            inconsistent.
+            If a stored result is inconsistent.
         """
-        return self._lookup(self.make_key(n_molecules, _check_theta(theta), seeds))
+        return self._lookup(self.make_key(n_molecules, theta, seeds))
 
     def _lookup(self, key: EvaluationKey) -> float | None:
         """Return the stored D of a key from the memo or from disk.

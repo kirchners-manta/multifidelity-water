@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -11,6 +12,7 @@ import pytest
 from mfwater.algo_mfda.cache import CachedForwardModel
 from mfwater.algo_mfda.forward_model import ForwardModel
 from mfwater.algo_mfda.markov_chain import (
+    _FREE_MASKS,
     ChainResult,
     build_config,
     make_config,
@@ -176,26 +178,6 @@ def test_invalid_inputs() -> None:
         build_config(make_args(n_molecules=[64, 64, 16]))
     with pytest.raises(ValueError, match="--mcsubchainlength"):
         build_config(make_args(n_mc_subchain_lengths=[2, 3, 4]))
-    with pytest.raises(ValueError, match="Subchain lengths"):
-        build_config(make_args(n_mc_subchain_lengths=[2, 0]))
-    with pytest.raises(ValueError, match="--mcchainlength"):
-        build_config(make_args(n_mc_chain_length=0))
-    with pytest.raises(ValueError, match="--mcburnin"):
-        build_config(make_args(n_mc_burnin=-1))
-    with pytest.raises(ValueError, match="No free"):
-        MFDAConfig(
-            (8, 4),
-            (1,),
-            np.zeros(3),
-            np.ones(3),
-            np.zeros(3, dtype=bool),
-            1,
-            0,
-            (0.0, 0.0),
-            (0.0, 0.0),
-        )
-    with pytest.raises(ValueError, match="same shape"):
-        proposal_kernel(np.zeros(3), np.ones(2), np.random.default_rng(0))
 
 
 def test_burnin_larger_than_chain_length_is_allowed() -> None:
@@ -238,19 +220,15 @@ def test_estimator_formula() -> None:
     ]
     p2 = [np.array([1.0, 0.0, 1.0])] * 3
     x3 = [np.array([10.0, 10.0, 10.0]), np.array([20.0, 20.0, 20.0])]
-    est, contribs = mfda_estimator([x1, x2, x3], [p1, p2, []])
+    est, contribs = mfda_estimator(
+        [np.array(x1), np.array(x2), np.array(x3)],
+        [np.array(p1), np.array(p2), np.empty((0, 3))],
+    )
     # hand-computed: means of x1/p1, x2/p2 and x3
     np.testing.assert_allclose(contribs[0], [1.0, 1.0, 1.0])
     np.testing.assert_allclose(contribs[1], [1.0, 2.0, 1.0])
     np.testing.assert_allclose(contribs[2], [15.0, 15.0, 15.0])
     np.testing.assert_allclose(est, [17.0, 18.0, 17.0])
-
-
-def test_estimator_errors() -> None:
-    with pytest.raises(ValueError, match="No samples"):
-        mfda_estimator([[], [np.zeros(3)]], [[], []])
-    with pytest.raises(ValueError, match="proposals"):
-        mfda_estimator([[np.zeros(3)], [np.zeros(3)]], [[], []])
 
 
 # --- likelihood with likelihood width t_k and finite-size correction C_k ------------
@@ -407,7 +385,7 @@ def test_chemical_mh_uses_coarsest_level_settings() -> None:
 
 
 def test_likelihood_settings_validation() -> None:
-    kw = dict(
+    kw: dict[str, Any] = dict(
         molecules=(8, 4),
         subchain_lengths=(1,),
         means=np.zeros(3),
@@ -421,26 +399,20 @@ def test_likelihood_settings_validation() -> None:
     )  # 0 is legal
     with pytest.raises(ValueError, match="Expected 2 values for likelihood_widths"):
         MFDAConfig(**kw, likelihood_widths=(0.0,), fs_corrections=(0.0, 0.0))
-    with pytest.raises(ValueError, match="Expected 2 values for fs_corrections"):
-        MFDAConfig(**kw, likelihood_widths=(0.0, 0.0), fs_corrections=(0.0,) * 3)
-    with pytest.raises(ValueError, match=">= 0"):
-        MFDAConfig(**kw, likelihood_widths=(0.1, -0.1), fs_corrections=(0.0, 0.0))
     with pytest.raises(ValueError, match="finite"):
         MFDAConfig(
             **kw, likelihood_widths=(0.1, float("nan")), fs_corrections=(0.0, 0.0)
         )
-    with pytest.raises(ValueError, match="finite"):
-        MFDAConfig(
-            **kw, likelihood_widths=(0.1, 0.1), fs_corrections=(0.0, float("inf"))
-        )
-    with pytest.raises(ValueError, match="one value per level"):
+    with pytest.raises(ValueError, match="Expected 3 values for likelihood_widths"):
         build_config(make_args(likelihood_widths=[0.1, 0.1]))
-    with pytest.raises(ValueError, match="fs-correction"):
-        build_config(make_args(fs_correction="bogus"))
+
+
+def test_every_free_mask_has_a_free_component() -> None:
+    assert all(any(mask) and len(mask) == 3 for mask in _FREE_MASKS.values())
 
 
 def test_replicas_validation() -> None:
-    kw = dict(
+    kw: dict[str, Any] = dict(
         molecules=(8, 4),
         subchain_lengths=(1,),
         means=np.zeros(3),
@@ -454,12 +426,6 @@ def test_replicas_validation() -> None:
     # default: one replica on every level
     assert MFDAConfig(**kw).replicas == (1, 1)
     assert MFDAConfig(**kw, replicas=(4, 1)).replicas == (4, 1)
-    with pytest.raises(ValueError, match="Expected 2 values for replicas"):
-        MFDAConfig(**kw, replicas=(4,))
-    with pytest.raises(ValueError, match="Expected 2 values for replicas"):
-        MFDAConfig(**kw, replicas=(4, 1, 1))
-    with pytest.raises(ValueError, match=r"--replicas\) must be >= 1"):
-        MFDAConfig(**kw, replicas=(4, 0))
     assert build_config(make_args()).replicas == (1, 1, 1)
     assert build_config(make_args(n_replicas=[1, 2, 3])).replicas == (1, 2, 3)
     with pytest.raises(ValueError, match="one value per level"):

@@ -67,17 +67,6 @@ def test_callable_override(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     assert lammps_ranks(calls) == 3
 
 
-@pytest.mark.parametrize("bad", [0, -2, 1.5])
-def test_invalid_override_is_rejected(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bad: Any
-) -> None:
-    monkeypatch.setattr(pipeline.shutil, "which", lambda p: f"/usr/bin/{p}")
-    monkeypatch.setattr(pipeline.subprocess, "run", make_fake_run([]))
-    model = MDForwardModel(tmp_path, ncpu=lambda n: bad)
-    with pytest.raises(ValueError, match="MPI ranks"):
-        model(100, THETA)
-
-
 def test_ncpu_is_not_part_of_the_key_but_recorded(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

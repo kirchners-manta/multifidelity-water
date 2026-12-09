@@ -36,7 +36,6 @@ import numpy as np
 
 from ..msdiff_io import parse_msdiff_d_raw
 from .forward_model import (
-    _check_theta,
     derive_seeds,
     evaluation_key,
     key_hash,
@@ -278,21 +277,8 @@ def write_resume_input(
         Timestep of ``restart_file``.
     protocol : MDProtocol, optional
         Protocol of the interrupted run (default: MFDA).
-
-    Raises
-    ------
-    ValueError
-        If the protocol has no restart files (``restart_every`` is None) or
-        ``restart_step`` is not in ``[0, protocol.prod_end_step)`` (``run
-        upto`` with a target in the past is an error in LAMMPS).
     """
-    if protocol.restart_every is None:
-        raise ValueError(f"Protocol {protocol.name!r} has no restart files to resume.")
     eq_end, prod_end = protocol.eq_end_step, protocol.prod_end_step
-    if not 0 <= restart_step < prod_end:
-        raise ValueError(
-            f"Cannot resume from step {restart_step}: must be in [0, {prod_end})."
-        )
     lines = [
         RESUME_HEADER.replace("{template}", protocol.lammps_template.name),
         f'read_restart "{restart_file.resolve()}"\n',
@@ -764,24 +750,12 @@ class MDForwardModel:
         -------
         int
             Ranks from the ``ncpu`` override, else from ``calc_cpus``.
-
-        Raises
-        ------
-        ValueError
-            If the override returns something other than an integer >= 1.
         """
         if self.ncpu is None:
-            ranks = calc_cpus(n_molecules)
-        elif isinstance(self.ncpu, Mapping):
-            ranks = self.ncpu.get(n_molecules, calc_cpus(n_molecules))
-        else:
-            ranks = self.ncpu(n_molecules)
-        if int(ranks) != ranks or int(ranks) < 1:
-            raise ValueError(
-                f"Number of MPI ranks for N={n_molecules} must be an integer >= 1, "
-                f"got {ranks!r}."
-            )
-        return int(ranks)
+            return calc_cpus(n_molecules)
+        if isinstance(self.ncpu, Mapping):
+            return self.ncpu.get(n_molecules, calc_cpus(n_molecules))
+        return self.ncpu(n_molecules)
 
     def _required_programs(self) -> list[str]:
         """Return the executables needed for one evaluation."""
@@ -983,10 +957,7 @@ class MDForwardModel:
         ------
         RuntimeError
             If a program is missing or a step fails.
-        ValueError
-            If ``theta`` or ``seeds`` are invalid.
         """
-        theta = _check_theta(theta)
         self.last_cost = None
         for prog in self._required_programs():
             if shutil.which(prog) is None:

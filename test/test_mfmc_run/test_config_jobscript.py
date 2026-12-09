@@ -162,6 +162,21 @@ def test_read_samples_paper_and_old_format(tmp_path: Path) -> None:
         read_samples(tmp_path / "bad.hdf5")
 
 
+@pytest.mark.parametrize("bad_seed", [0, 2**31])
+def test_read_samples_rejects_seeds_outside_range(
+    tmp_path: Path, bad_seed: int
+) -> None:
+    path = tmp_path / "seeds.hdf5"
+    seeds = np.ones((2, 3), dtype=np.int64)
+    seeds[1, 2] = bad_seed
+    with h5py.File(path, "w") as f:
+        g = f.create_group("models")
+        g["lj_params"] = np.ones((2, 3), dtype=np.float32)
+        g["seeds"] = seeds
+    with pytest.raises(ValueError, match="seeds must be integers"):
+        read_samples(path)
+
+
 def _mixed_writer(
     label: str = "mfmc-run", values: tuple[float, ...] = (1.0, np.nan)
 ) -> Callable[[h5py.File], None]:

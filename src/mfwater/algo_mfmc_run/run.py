@@ -456,7 +456,7 @@ def run_calibration(
         for n in cfg.molecules
     ]
     cal = build_calibration(cfg.molecules, evaluations, samples)
-    created = write_hdf5_once(path, lambda f: write_calibration(f, cal))
+    created = write_hdf5_once(path, lambda f: write_calibration(f, cal, samples))
     print(f"{'Wrote' if created else 'Verified existing'} {path}.")
     return cal
 

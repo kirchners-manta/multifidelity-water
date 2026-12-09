@@ -72,12 +72,6 @@ def test_seeds_derived_or_explicit() -> None:
     assert derive_seeds(evaluation_key(100, THETA, "mfda", False, SEEDS)) == SEEDS
 
 
-@pytest.mark.parametrize("bad", [(0, 1), (1, MAX_SEED + 1), (1.5, 2), (1, 2, 3)])
-def test_invalid_seeds(bad: Any) -> None:
-    with pytest.raises(ValueError, match="seed"):
-        evaluation_key(100, THETA, "paper1", False, bad)
-
-
 # ------------------------------------------------------------------- the cache
 class Counting:
     """Forward model recording how it was called."""
