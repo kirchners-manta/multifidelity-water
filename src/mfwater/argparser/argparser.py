@@ -499,7 +499,7 @@ def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
         dest="config",
         metavar="CONFIG_FILE",
         default=None,
-        help="R|Configuration file in TOML format. Its keys are the option names (e.g. 'molecules = [1000, 500, 100]', 'orthoboxy = true'). Options in the file override those on the command line, except that '-a' must not contradict the 'algorithm' key. A flag set to false in the file does not switch off a flag given on the command line. The file wins on purpose, because it is the record of the run (a copy is stored in the --workdir of 'markov-chain').",
+        help="R|Configuration file in TOML format. Its keys are the option names (e.g. 'molecules = [1000, 500, 100]', 'orthoboxy = true'). Options in the file override those on the command line, except that '-a' must not contradict the 'algorithm' key. A flag set to false in the file does not switch off a flag given on the command line. The file wins on purpose, because it is the record of the run (a copy is stored in the --workdir of 'markov-chain' and 'mfmc-run').",
     )
     p.add_argument(
         "-i",
@@ -879,7 +879,7 @@ def parse_args(
     Its options are appended to the command line and parsed again, so they
     override the options given on the command line (as in the AIMD setup tool).
     The file wins on purpose: it is the record of what was run, and
-    ``markov-chain`` stores a copy of it in its ``--workdir``.
+    ``markov-chain`` and ``mfmc-run`` store a copy of it in their ``--workdir``.
     The algorithm is the exception: ``-a`` and the ``algorithm`` key must agree,
     because a silent override could start a run instead of the command meant.
     A helper of `HELPER_ALGORITHMS` given with ``-a`` is accepted together with
