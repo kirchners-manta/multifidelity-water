@@ -21,6 +21,7 @@ from .. import constants
 from ..md.keys import derive_seeds, evaluation_key
 from ..md.protocol import MDProtocol, get_protocol
 from ..md.system import calc_cpus
+from ..random_draws import gaussian
 
 
 def _g(theta: np.ndarray) -> float:
@@ -171,7 +172,11 @@ class CorrelatedDummyForwardModel:
         b = 0.3 * n_molecules / (n_molecules + 16.0)
         sd = 0.5 / np.sqrt(n_molecules)
         # noise independent between levels: N is part of the generator seed
-        noise = np.random.default_rng([seeds[0], seeds[1], n_molecules]).normal(0.0, sd)
+        # gaussian() like every draw of the package (mfwater.random_draws); with
+        # loc = 0 the result equals that of Generator.normal on every platform
+        noise = gaussian(
+            np.random.default_rng([seeds[0], seeds[1], n_molecules]), 0.0, sd
+        )
         n_mpi = self.n_mpi(n_molecules)
         cpu = self.cost(n_molecules, n_mpi)
         # an incomplete evaluation reports a cost that is only a lower bound (half here)

@@ -88,6 +88,10 @@ MANIFEST_NAME = "manifest.json"
 #: the reference values instead of the squared standard error. The bump also covers
 #: the per-level ``replicas`` option merged just before: a run directory started
 #: with replicas must not be continued by code that predates it.
+#: Not bumped for the platform-independent Gaussian draws (``mfwater.random_draws``):
+#: replays on Linux x86_64 with the standard NumPy builds are unchanged, whereas
+#: run directories started on macOS arm64 before that change diverge when they are
+#: continued (see the docstring of ``test/test_mfda/test_replica_regression.py``).
 ALGORITHM_VERSION = 5
 
 #: Manifest entries that must be identical for a restart (error otherwise).
@@ -586,8 +590,9 @@ def run_chains(
     Several chains run in worker processes started with the ``spawn``
     method. The platform default would make the environment of a worker
     depend on the Python version: since Python 3.14 the default on Linux is
-    ``forkserver``, whose workers keep the environment of the first pool of
-    the process, so a ``PATH`` changed later would not reach them.
+    ``forkserver``, whose workers keep the environment from the moment the
+    fork server was started (the first use of ``forkserver`` in the process),
+    so a ``PATH`` changed later would not reach them.
 
     Parameters
     ----------
