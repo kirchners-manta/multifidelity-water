@@ -94,21 +94,6 @@ class MDProtocol:
     travis_depth: int | None
     travis_frames: int | str | None
 
-    def __post_init__(self) -> None:
-        """Validate ``travis_frames``.
-
-        Raises
-        ------
-        ValueError
-            If ``travis_frames`` is neither None, ``ALL_FRAMES`` nor a positive int.
-        """
-        f = self.travis_frames
-        if not (f is None or f == ALL_FRAMES or (isinstance(f, int) and f > 0)):
-            raise ValueError(
-                f"travis_frames must be None, {ALL_FRAMES!r} or a positive integer, "
-                f"got {f!r}."
-            )
-
     def validate_template(self) -> None:
         """Check that the LAMMPS template agrees with the numbers of the protocol.
 

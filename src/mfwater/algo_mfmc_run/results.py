@@ -89,8 +89,6 @@ def read_evaluation(
         If the stored result does not belong to the key.
     """
     path = forward.entry_dir(n_molecules, theta, seeds) / "result.json"
-    if not path.exists():
-        raise FileNotFoundError(f"No result for N={n_molecules}, seeds={seeds}: {path}")
     key = forward.make_key(n_molecules, theta, seeds)
     d = CachedForwardModel._read_result(
         path, key, getattr(forward.model, "orthoboxy", None)
@@ -311,7 +309,7 @@ def read_calibration(path: Path) -> Calibration:
     )
 
 
-def write_calibration(f: h5py.File, cal: Calibration) -> None:
+def write_calibration(f: h5py.File, cal: Calibration, samples: Samples) -> None:
     """Write a calibration in paper-I format to an open new file.
 
     Parameters
@@ -319,16 +317,17 @@ def write_calibration(f: h5py.File, cal: Calibration) -> None:
     f : h5py.File
         File opened for writing.
     cal : Calibration
-        Calibration data (``samples`` must not be None).
+        Calibration data.
+    samples : Samples
+        The samples the calibration was computed with.
     """
-    assert cal.samples is not None
     models = f.create_group("models")
     models.attrs["n_models"] = len(cal.molecules)
     models.attrs["diffusion_unit"] = D_UNIT
     models.attrs["cost_unit"] = COST_UNIT
-    models.create_dataset("lj_params", data=cal.samples.lj_params)
-    models.create_dataset("charges", data=cal.samples.charges)
-    models.create_dataset("seeds", data=cal.samples.seeds)
+    models.create_dataset("lj_params", data=samples.lj_params)
+    models.create_dataset("charges", data=samples.charges)
+    models.create_dataset("seeds", data=samples.seeds)
     for i, n in enumerate(cal.molecules):
         g = models.create_group(f"model_{i + 1}")
         g.attrs["n_molecules"] = n

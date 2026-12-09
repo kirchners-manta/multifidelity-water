@@ -7,7 +7,6 @@ from ..md.forward_model import (  # noqa: F401
     MAX_SEED,
     DummyForwardModel,
     ForwardModel,
-    _check_theta,
     _full_digest,
     derive_seeds,
     evaluation_key,

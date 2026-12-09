@@ -106,21 +106,14 @@ def make_inner_model(settings: dict[str, Any], cache_dir: Path) -> ForwardModel:
     -------
     ForwardModel
         The forward model.
-
-    Raises
-    ------
-    ValueError
-        If the forward model name is unknown.
     """
     if settings["forward_model"] == "dummy":
         return DummyForwardModel()
-    if settings["forward_model"] == "md":
-        return MDForwardModel(
-            cache_dir,
-            orthoboxy=settings["orthoboxy"],
-            lammps_cmd=settings["lammps_cmd"],
-        )
-    raise ValueError(f"Unknown forward model '{settings['forward_model']}'.")
+    return MDForwardModel(
+        cache_dir,
+        orthoboxy=settings["orthoboxy"],
+        lammps_cmd=settings["lammps_cmd"],
+    )
 
 
 def _git_hash() -> str | None:

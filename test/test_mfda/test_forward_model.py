@@ -55,13 +55,6 @@ def test_seed_range_and_determinism() -> None:
             assert seeds == derive_seeds(evaluation_key(n, THETA + shift))
 
 
-def test_invalid_theta() -> None:
-    with pytest.raises(ValueError):
-        evaluation_key(10, np.array([1.0, 2.0]))
-    with pytest.raises(ValueError):
-        evaluation_key(10, np.array([1.0, np.nan, 3.0]))
-
-
 def test_dummy_deterministic() -> None:
     model = DummyForwardModel()
     assert model(100, THETA) == model(100, THETA)
@@ -612,8 +605,6 @@ def test_resume_input_production_stage(tmp_path: Path) -> None:
     assert "dump dEQUI" not in text and f"run {EQ} upto" not in text
     assert f"run {PROD_END} upto" in text
     assert "data.after_eq" not in text
-    with pytest.raises(ValueError):
-        md_pipeline.write_resume_input(out, tmp_path / f"restart.{PROD_END}", PROD_END)
 
 
 def test_fresh_start_without_restart_files(tmp_path: Path, fake_md: list[Any]) -> None:

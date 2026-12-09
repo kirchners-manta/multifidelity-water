@@ -201,7 +201,7 @@ def test_likelihood_settings_are_validated(in_tmp: Path) -> None:
     run.write_text(
         RUN_TOML.format(workdir="./w").replace("[0.0, 0.0]", "[0.0, 0.1, 0.2]")
     )
-    with pytest.raises(ValueError, match="one value per level"):
+    with pytest.raises(ValueError, match="likelihood_widths"):
         mfda_jobscript(parse(run, cluster))
     run.write_text(
         RUN_TOML.format(workdir="./w").replace('fs_correction = "none"\n', "")

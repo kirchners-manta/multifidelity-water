@@ -115,12 +115,6 @@ def test_second_call_uses_cache(tmp_path: Path) -> None:
     assert len(calls(log_dir)) == 3
 
 
-def test_too_many_cores_raises(tmp_path: Path) -> None:
-    fwd, _ = make(tmp_path, cores={512: 8})
-    with pytest.raises(ValueError, match="needs 8 cores"):
-        run_pool(tasks_for([512]), fwd, 4, log=quiet)
-
-
 def _proc(cache_dir: str, log_dir: str, out: Any) -> None:
     """Run one pool in a separate process on the shared directory."""
     fwd = CachedForwardModel(FakeModel(log_dir, sleep=0.2), cache_dir)

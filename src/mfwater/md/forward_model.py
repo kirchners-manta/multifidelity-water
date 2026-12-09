@@ -67,65 +67,6 @@ class ForwardModel(Protocol):
         ...  # pragma: no cover
 
 
-def _check_theta(theta: np.ndarray) -> np.ndarray:
-    """Validate and normalize a parameter vector.
-
-    Parameters
-    ----------
-    theta : np.ndarray
-        Parameters ``(epsilon_OO, sigma_OO, q_O)``.
-
-    Returns
-    -------
-    np.ndarray
-        The parameters as a float64 array of shape ``(3,)``.
-
-    Raises
-    ------
-    ValueError
-        If ``theta`` does not have exactly three finite entries.
-    """
-    arr = np.asarray(theta, dtype=np.float64)
-    if arr.shape != (3,):
-        raise ValueError(
-            f"theta must have shape (3,) = (epsilon, sigma, q_O), got {arr.shape}."
-        )
-    if not np.all(np.isfinite(arr)):
-        raise ValueError(f"theta must be finite, got {arr}.")
-    return arr
-
-
-def _check_seeds(seeds: tuple[int, int] | None) -> tuple[int, int] | None:
-    """Validate explicit MD seeds.
-
-    Parameters
-    ----------
-    seeds : tuple[int, int] | None
-        ``(packmol_seed, velocity_seed)`` or None.
-
-    Returns
-    -------
-    tuple[int, int] | None
-        The seeds as a tuple of Python ints, or None.
-
-    Raises
-    ------
-    ValueError
-        If a seed is not an integer in ``[1, MAX_SEED]`` (0 means "random" to
-        some codes).
-    """
-    if seeds is None:
-        return None
-    if len(seeds) != 2:
-        raise ValueError(f"seeds must be (packmol, velocity), got {seeds!r}.")
-    out = []
-    for s in seeds:
-        if int(s) != s or not 1 <= int(s) <= MAX_SEED:
-            raise ValueError(f"seed {s!r} is not an integer in [1, {MAX_SEED}].")
-        out.append(int(s))
-    return out[0], out[1]
-
-
 def evaluation_key(
     n_molecules: int,
     theta: np.ndarray,
@@ -162,17 +103,12 @@ def evaluation_key(
     tuple
         The evaluation key.
 
-    Raises
-    ------
-    ValueError
-        If ``theta`` or ``seeds`` are invalid.
     """
-    eps, sig, q = (float(x) for x in _check_theta(theta))
-    checked = _check_seeds(seeds)
+    eps, sig, q = (float(x) for x in theta)
     base = (int(n_molecules), eps.hex(), sig.hex(), q.hex())
-    if protocol == LEGACY_PROTOCOL and checked is None:
+    if protocol == LEGACY_PROTOCOL and seeds is None:
         return base
-    return (*base, protocol, bool(orthoboxy), checked)
+    return (*base, protocol, bool(orthoboxy), seeds)
 
 
 def _full_digest(key: EvaluationKey) -> str:

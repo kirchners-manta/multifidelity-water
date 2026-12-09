@@ -141,7 +141,6 @@ class CorrelatedDummyForwardModel:
         float
             Diffusion coefficient in 1e-9 m^2/s.
         """
-        theta = np.asarray(theta, dtype=float)
         if seeds is None:
             seeds = derive_seeds(evaluation_key(n_molecules, theta))
         if self.sleep:

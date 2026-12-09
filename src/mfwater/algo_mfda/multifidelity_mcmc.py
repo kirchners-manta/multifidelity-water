@@ -67,12 +67,10 @@ class MFDAConfig:
     Raises
     ------
     ValueError
-        If array shapes are inconsistent, no component is free, molecule
-        numbers are not strictly descending, a length is out of range, or the
-        number of subchain lengths, likelihood widths, corrections or replicas
-        does not match the number of levels, or a likelihood width is negative
-        or not finite, or a correction is not finite, or a number of replicas
-        is below one.
+        If there are fewer than two levels, the molecule numbers are not
+        strictly descending, the number of subchain lengths or likelihood
+        widths does not match the number of levels, or a likelihood width is
+        not finite.
     """
 
     molecules: tuple[int, ...]
@@ -106,40 +104,16 @@ class MFDAConfig:
                 f"(--mcsubchainlength, levels 2..{len(self.molecules)}), "
                 f"got {len(self.subchain_lengths)}."
             )
-        if any(m < 1 for m in self.subchain_lengths):
+        if len(self.likelihood_widths) != len(self.molecules):
             raise ValueError(
-                f"Subchain lengths must be >= 1, got {list(self.subchain_lengths)}."
+                f"Expected {len(self.molecules)} values for likelihood_widths "
+                "(--likelihood-widths, one per level, same length as --molecules), "
+                f"got {len(self.likelihood_widths)}."
             )
-        if self.chain_length < 1:
-            raise ValueError(f"--mcchainlength must be >= 1, got {self.chain_length}.")
-        if self.n_burnin < 0:
-            raise ValueError(f"--mcburnin must be >= 0, got {self.n_burnin}.")
-        for name, option in (
-            ("likelihood_widths", "--likelihood-widths"),
-            ("fs_corrections", "--fs-correction"),
-            ("replicas", "--replicas"),
-        ):
-            values = getattr(self, name)
-            if len(values) != len(self.molecules):
-                raise ValueError(
-                    f"Expected {len(self.molecules)} values for {name} ({option}, "
-                    f"one per level, same length as --molecules), got {len(values)}."
-                )
-            if not all(np.isfinite(v) for v in values):
-                raise ValueError(f"{name} must be finite, got {list(values)}.")
-        if any(v < 0 for v in self.likelihood_widths):
+        # argparse accepts "nan" and "inf" for floats, and nan passes a >= 0 test
+        if not all(np.isfinite(v) for v in self.likelihood_widths):
             raise ValueError(
-                f"likelihood widths (--likelihood-widths) must be >= 0, got {list(self.likelihood_widths)}."
-            )
-        if any(m < 1 for m in self.replicas):
-            raise ValueError(
-                f"replicas (--replicas) must be >= 1, got {list(self.replicas)}."
-            )
-        if not (self.means.shape == self.kernel_noise.shape == self.free_mask.shape):
-            raise ValueError("means, kernel_noise and free_mask must share one shape.")
-        if not np.any(self.free_mask):
-            raise ValueError(
-                "No free parameter: at least one component must be calibrated."
+                f"likelihood_widths must be finite, got {list(self.likelihood_widths)}."
             )
         # Frozen only blocks attribute assignment; read-only copies of the arrays
         # also protect their contents (and the caller's arrays stay untouched).
@@ -501,22 +475,8 @@ def proposal_kernel(
     np.ndarray
         The new sample.
 
-    Raises
-    ------
-    ValueError
-        If the input arrays do not have the same shape.
     """
-    kernel_means = np.asarray(kernel_means, dtype=float)
-    kernel_noise = np.asarray(kernel_noise, dtype=float)
-    mask = (
-        np.ones(kernel_means.shape, dtype=bool)
-        if free_mask is None
-        else np.asarray(free_mask, dtype=bool)
-    )
-    if not (kernel_means.shape == kernel_noise.shape == mask.shape):
-        raise ValueError(
-            "kernel_means, kernel_noise and free_mask must have the same shape."
-        )
+    mask = np.ones(kernel_means.shape, dtype=bool) if free_mask is None else free_mask
 
     # draw only for free components: fixed components stay exactly at their value
     proposal = kernel_means.copy()
@@ -583,25 +543,14 @@ def log_prior(
     kernel_noise : np.ndarray
         Prior standard deviations.
     free_mask : np.ndarray
-        Boolean mask of calibrated components (at least one ``True``, guaranteed
-        by :class:`MFDAConfig`, which is the only caller).
+        Boolean mask of calibrated components (at least one ``True``, which
+        holds for every mask of ``markov_chain._FREE_MASKS``).
 
     Returns
     -------
     float
         The logarithmic prior density.
-
-    Raises
-    ------
-    ValueError
-        If the shapes differ.
     """
-    if not (sample.shape == means.shape == kernel_noise.shape == free_mask.shape):
-        raise ValueError(
-            f"sample {sample.shape}, means {means.shape}, kernel_noise "
-            f"{kernel_noise.shape} and free_mask {free_mask.shape} must share one shape."
-        )
-
     # Reduced parameter space: non-calibrated components are not random variables
     # (they are fixed at mu by construction), so they carry no prior density and
     # are excluded here instead of being treated as a Dirac measure.
@@ -628,25 +577,13 @@ def mfda_estimator(
     tuple[np.ndarray, list[np.ndarray]]
         The estimator and the contribution of each level. Level 1 (finest) is
         the first entry; the last entry is the coarsest-level mean.
-
-    Raises
-    ------
-    ValueError
-        If a level has no samples or sample/proposal counts differ.
     """
     n_levels = len(samples)
     contributions: list[np.ndarray] = []
     for i in range(n_levels):
-        if len(samples[i]) == 0:
-            raise ValueError(f"No samples on level {i + 1}.")
         mean_x = np.mean(samples[i], axis=0)
         if i == n_levels - 1:
             contributions.append(mean_x)
         else:
-            if len(proposals[i]) != len(samples[i]):
-                raise ValueError(
-                    f"Level {i + 1}: {len(samples[i])} samples but "
-                    f"{len(proposals[i])} proposals."
-                )
             contributions.append(mean_x - np.mean(proposals[i], axis=0))
     return np.sum(contributions, axis=0), contributions

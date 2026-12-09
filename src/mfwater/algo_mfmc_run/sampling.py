@@ -19,6 +19,7 @@ import numpy.typing as npt
 
 from ..algo_chemical_model.chemical_model import sampl_lj_params, sampl_partial_charges
 from ..argparser import constants
+from ..md.forward_model import MAX_SEED
 
 #: Paper-I seeds are drawn from ``[1, 100000)``.
 SEED_HIGH = 100000
@@ -147,7 +148,8 @@ def read_samples(path: Path) -> Samples:
     Raises
     ------
     ValueError
-        If ``lj_params`` or ``seeds`` are missing or the shapes disagree.
+        If ``lj_params`` or ``seeds`` are missing, the shapes disagree or a seed
+        is outside ``[1, MAX_SEED]`` (0 means "random" to LAMMPS and packmol).
     """
     with h5py.File(path, "r") as f:
         models = f["models"]
@@ -155,7 +157,7 @@ def read_samples(path: Path) -> Samples:
             if name not in models:
                 raise ValueError(f"{path} has no /models/{name} to replay.")
         lj = np.asarray(models["lj_params"], dtype=np.float32)
-        seeds = np.asarray(models["seeds"], dtype=np.int32)
+        stored_seeds = np.asarray(models["seeds"])
         if "charges" in models:
             charges = np.asarray(models["charges"], dtype=np.float32)
         else:
@@ -163,6 +165,14 @@ def read_samples(path: Path) -> Samples:
             charges = np.empty((2, lj.shape[1]), dtype=np.float32)
             charges[0, :] = q_o
             charges[1, :] = -0.5 * q_o
+    if stored_seeds.size and not (
+        1 <= stored_seeds.min() and stored_seeds.max() <= MAX_SEED
+    ):
+        raise ValueError(
+            f"{path}: seeds must be integers in [1, {MAX_SEED}] (0 means "
+            f"'random' to LAMMPS and packmol)."
+        )
+    seeds = stored_seeds.astype(np.int32)
     if not lj.shape == charges.shape == seeds.shape or lj.shape[0] != 2:
         raise ValueError(
             f"{path}: lj_params {lj.shape}, charges {charges.shape} and seeds "

@@ -12,13 +12,7 @@ import h5py
 
 from ..algo_input import model_groups
 from ..algo_mfda.markov_chain import as_int_list
-from ..md.protocol import PROTOCOLS
 from ..md.system import calc_cpus
-
-_PARAMS = ("lj", "q", "lj-q")
-_RMSE_COSTS = ("calibration", "performance")
-_FORWARD_MODELS = ("dummy", "md")
-_STOP_AFTER = ("calibration",)
 
 
 def budget_label(budget: float) -> str:
@@ -158,12 +152,9 @@ class MFMCRunConfig:
         """
         if len(self.molecules) < 2:
             raise ValueError("At least two models (--molecules) are needed.")
-        if any(n < 1 for n in self.molecules) or any(
-            a <= b for a, b in zip(self.molecules, self.molecules[1:])
-        ):
+        if any(a <= b for a, b in zip(self.molecules, self.molecules[1:])):
             raise ValueError(
-                f"--molecules must be positive and strictly descending, got "
-                f"{list(self.molecules)}."
+                f"--molecules must be strictly descending, got {list(self.molecules)}."
             )
         if self.evals < 2:
             raise ValueError(
@@ -178,14 +169,6 @@ class MFMCRunConfig:
             raise ValueError(
                 f"--budgets must be positive and distinct, got {list(self.budgets)}."
             )
-        if self.params not in _PARAMS:
-            raise ValueError(f"Unknown params {self.params!r}, choose from {_PARAMS}.")
-        if self.protocol not in PROTOCOLS:
-            raise ValueError(
-                f"Unknown protocol {self.protocol!r}, choose from {sorted(PROTOCOLS)}."
-            )
-        if self.total_cpus < 1:
-            raise ValueError(f"--total-cpus must be >= 1, got {self.total_cpus}.")
         for n, r in self.ncpu_override.items():
             if r < 1:
                 raise ValueError(f"--ncpu-override: ranks for N={n} must be >= 1.")
@@ -193,14 +176,6 @@ class MFMCRunConfig:
                 raise ValueError(
                     f"--ncpu-override: N={n} is not in --molecules {list(self.molecules)}."
                 )
-        if self.stop_after not in (None, *_STOP_AFTER):
-            raise ValueError(
-                f"--stop-after must be one of {_STOP_AFTER}, got {self.stop_after!r}."
-            )
-        if self.rmse_cost not in _RMSE_COSTS:
-            raise ValueError(f"--rmse-cost must be one of {_RMSE_COSTS}.")
-        if self.forward_model not in _FORWARD_MODELS:
-            raise ValueError(f"--forward-model must be one of {_FORWARD_MODELS}.")
         if self.calibration_from is not None and self.replay_from is not None:
             raise ValueError(
                 "--calibration-from (skip the calibration) and --replay-from "
@@ -321,10 +296,7 @@ def build_config(args: argparse.Namespace) -> MFMCRunConfig:
             args.replay_performance_from, "replay-performance-from"
         ).items()
     }
-    for path in (
-        *replay_perf.values(),
-        *([Path(args.replay_from)] if args.replay_from else []),
-    ):
+    for path in replay_perf.values():
         if not path.is_file():
             raise ValueError(f"Replay file {path} does not exist.")
 

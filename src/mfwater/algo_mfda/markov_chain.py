@@ -206,8 +206,7 @@ def resolve_likelihood_settings(
     Raises
     ------
     ValueError
-        If an option is missing, the number of likelihood widths differs from the
-        number of levels, or the correction method is unknown.
+        If an option is missing.
     """
     molecules = as_int_list(args.n_molecules)
     if args.likelihood_widths is None:
@@ -218,14 +217,7 @@ def resolve_likelihood_settings(
     if args.fs_correction is None:
         raise ValueError("--fs-correction is required: 'yeh-hummer' or 'none'.")
     widths = as_float_list(args.likelihood_widths)
-    if len(widths) != len(molecules):
-        raise ValueError(
-            f"--likelihood-widths needs one value per level: {len(molecules)} "
-            f"(len(--molecules)), got {len(widths)}."
-        )
-    corr = resolve_fs_corrections(
-        args.fs_correction, molecules, bool(getattr(args, "orthoboxy", False))
-    )
+    corr = resolve_fs_corrections(args.fs_correction, molecules, bool(args.orthoboxy))
     return widths, corr
 
 
@@ -295,8 +287,8 @@ def build_config(args: argparse.Namespace) -> MFDAConfig:
         molecules,
         sub,
         args.params,
-        int(args.n_mc_chain_length),
-        int(args.n_mc_burnin),
+        args.n_mc_chain_length,
+        args.n_mc_burnin,
         likelihood_widths=widths,
         fs_corrections=corr,
         replicas=resolve_replicas(args),
@@ -348,11 +340,8 @@ def make_config(
     Raises
     ------
     ValueError
-        If ``params`` is unknown or :class:`MFDAConfig` rejects the settings.
+        If :class:`MFDAConfig` rejects the settings.
     """
-    if params not in _FREE_MASKS:
-        raise ValueError(f"Unknown params '{params}', choose from {list(_FREE_MASKS)}.")
-
     # prior mean = OPC3 values; the same Sigma is used for prior and proposal kernel
     means = np.array(
         [constants.OPC3_EPSILON_OO, constants.OPC3_SIGMA_OO, constants.OPC3_CHARGE_O]
@@ -365,16 +354,16 @@ def make_config(
         ]
     )
     return MFDAConfig(
-        molecules=tuple(int(n) for n in molecules),
-        subchain_lengths=tuple(int(m) for m in subchain_lengths),
+        molecules=tuple(molecules),
+        subchain_lengths=tuple(subchain_lengths),
         means=means,
         kernel_noise=noise,
         free_mask=np.array(_FREE_MASKS[params], dtype=bool),
-        chain_length=int(chain_length),
-        n_burnin=int(n_burnin),
-        likelihood_widths=tuple(float(v) for v in likelihood_widths),
-        fs_corrections=tuple(float(v) for v in fs_corrections),
-        replicas=tuple(int(m) for m in replicas),
+        chain_length=chain_length,
+        n_burnin=n_burnin,
+        likelihood_widths=tuple(likelihood_widths),
+        fs_corrections=tuple(fs_corrections),
+        replicas=tuple(replicas),
         print_level=print_level,
     )
 
