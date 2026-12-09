@@ -57,10 +57,12 @@ class DummyForwardModel:
             # the hash of the extended key: the value then depends on the
             # seeds and on (N, theta), not on the seeds alone
             rng = np.random.default_rng(int(key_hash(key), 16))
-        return float(
-            rng.normal(
-                loc=constants.TARGET_DIFFUSION_COEFFICIENT.mean()
-                * (np.log2(n_molecules) / 10),
-                scale=constants.TARGET_DIFFUSION_COEFFICIENT.std(),
-            )
+        loc = constants.TARGET_DIFFUSION_COEFFICIENT.mean() * (
+            np.log2(n_molecules) / 10
         )
+        scale = constants.TARGET_DIFFUSION_COEFFICIENT.std()
+        # Generator.normal forms loc + scale * z with a fused multiply-add on some
+        # platforms (macOS arm64); the explicit multiply and add round twice on every
+        # platform, so results and cache keys are identical across platforms. Same
+        # draws as rng.normal.
+        return float(loc + scale * rng.standard_normal())

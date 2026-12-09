@@ -394,18 +394,16 @@ def sampl_lj_params(
     if rng is None:
         rng = np.random.default_rng()
 
+    # Generator.normal forms loc + scale * z with a fused multiply-add on some
+    # platforms (macOS arm64); the explicit multiply and add round twice on every
+    # platform, so the sampled parameters are identical across platforms. Same
+    # draws as rng.normal.
     # the first row will contain the random samples for the epsilon parameter
-    ar[0, :] = rng.normal(
-        loc=constants.OPC3_EPSILON_OO,
-        scale=constants.OPC3_EPSILON_OO * noise,
-        size=ar[0, :].shape,
-    )
+    z = rng.standard_normal(ar[0, :].shape)
+    ar[0, :] = constants.OPC3_EPSILON_OO + constants.OPC3_EPSILON_OO * noise * z
     # the second row will contain the random samples for the sigma parameter
-    ar[1, :] = rng.normal(
-        loc=constants.OPC3_SIGMA_OO,
-        scale=constants.OPC3_SIGMA_OO * noise,
-        size=ar[1, :].shape,
-    )
+    z = rng.standard_normal(ar[1, :].shape)
+    ar[1, :] = constants.OPC3_SIGMA_OO + constants.OPC3_SIGMA_OO * noise * z
 
     return ar
 
@@ -440,11 +438,12 @@ def sampl_partial_charges(
     if rng is None:
         rng = np.random.default_rng()
 
-    ar[0, :] = rng.normal(
-        loc=constants.OPC3_CHARGE_O,
-        scale=abs(constants.OPC3_CHARGE_O) * noise,
-        size=ar[0, :].shape,
-    )
+    # Generator.normal forms loc + scale * z with a fused multiply-add on some
+    # platforms (macOS arm64); the explicit multiply and add round twice on every
+    # platform, so the sampled parameters are identical across platforms. Same
+    # draws as rng.normal.
+    z = rng.standard_normal(ar[0, :].shape)
+    ar[0, :] = constants.OPC3_CHARGE_O + abs(constants.OPC3_CHARGE_O) * noise * z
     ar[1, :] = -0.5 * ar[0, :]
 
     return ar
