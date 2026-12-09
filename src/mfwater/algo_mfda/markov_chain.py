@@ -116,7 +116,7 @@ def run_chain(
 
 
 def as_int_list(value: int | Sequence[int] | None) -> list[int]:
-    """Normalise a command line value to a list of ints.
+    """Normalize a command line value to a list of ints.
 
     The ``action_not_less_than`` argparse action stores a single value as a
     scalar and several values as a list.
@@ -164,7 +164,7 @@ def resolve_subchain_lengths(
 
 
 def as_float_list(value: float | Sequence[float] | None) -> list[float]:
-    """Normalise a command line value to a list of floats.
+    """Normalize a command line value to a list of floats.
 
     Parameters
     ----------
@@ -265,7 +265,7 @@ def resolve_replicas(args: argparse.Namespace) -> list[int]:
 def build_config(args: argparse.Namespace) -> MFDAConfig:
     """Build the algorithm settings from the command line arguments.
 
-    Only CLI-specific work is done here (normalising list values); all
+    Only CLI-specific work is done here (normalizing list values); all
     algorithm rules are checked by :class:`MFDAConfig`. The number of levels is
     ``len(--molecules)``; ``--models`` is ignored.
 

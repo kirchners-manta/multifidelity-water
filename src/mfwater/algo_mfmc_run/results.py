@@ -715,7 +715,7 @@ def write_json_once(path: Path, data: dict[str, Any]) -> bool:
     path : Path
         Target file.
     data : dict
-        JSON-serialisable content.
+        JSON-serializable content.
 
     Returns
     -------

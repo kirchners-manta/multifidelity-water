@@ -195,5 +195,5 @@ def test_overwrite_flag_replaces_without_prompt(
 
 
 def test_overwrite_default_is_false() -> None:
-    """Without the flag the behaviour is unchanged."""
+    """Without the flag the behavior is unchanged."""
     assert p.parse_args(["-a", "build"]).overwrite is False

@@ -116,7 +116,7 @@ def test_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         assert list(f["budget"][:]) == [6.0, 20.0]
         assert f["mfmc_estimator"].shape == (2,)
 
-    # a finished run is recognised and nothing is touched
+    # a finished run is recognized and nothing is touched
     before = (wd / "summary.hdf5").stat().st_mtime_ns
     assert console_entry_point(argv(wd)) == 0
     assert "Run complete" in capsys.readouterr().out

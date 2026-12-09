@@ -23,7 +23,7 @@ EQ, PROD_END = MFDA_PROTOCOL.eq_end_step, MFDA_PROTOCOL.prod_end_step
 
 
 def log_text(wall: str | None = "0:12:34", procs: tuple[int, ...] = (6, 6)) -> str:
-    """Excerpt of a LAMMPS log (minimisation + two runs, final timing lines)."""
+    """Excerpt of a LAMMPS log (minimization + two runs, final timing lines)."""
     out = ["LAMMPS (23 Jun 2022)\n", "Per MPI rank memory allocation (min/avg/max)\n"]
     for k, p in enumerate(procs):
         out.append(

@@ -191,7 +191,7 @@ def test_paper1_input_matches_paper_i_marvin_input(tmp_path: Path) -> None:
 
 def _commands(text: str) -> list[str]:
     """Return the non-comment lines of a TRAVIS input (comments start with '!')."""
-    # Whitespace at line ends and trailing blank lines are normalised: the
+    # Whitespace at line ends and trailing blank lines are normalized: the
     # pre-commit hooks edit the stored copies of the paper-I inputs.
     lines = [ln.rstrip() for ln in text.split("\n") if not ln.startswith("!")]
     while lines and not lines[-1]:

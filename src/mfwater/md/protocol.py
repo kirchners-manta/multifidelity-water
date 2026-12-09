@@ -5,7 +5,7 @@ independent of the algorithm that asks for it. Three protocols are registered:
 
 ``mfda``
     The shortened protocol of the MFDA algorithm: 250 ps equilibration, 1 ns
-    production, 1000 frames analysed with a correlation depth of 300 frames.
+    production, 1000 frames analyzed with a correlation depth of 300 frames.
 ``paper1-exact``
     Bitwise replay of paper I: the paper-I LAMMPS template unchanged (no ``restart``,
     no ``upto``), same TRAVIS settings as ``paper1``; cannot resume interrupted runs.
@@ -31,7 +31,7 @@ from typing import Final
 #: Directory with the LAMMPS templates of the protocols.
 DATA_DIR = Path(__file__).resolve().parent / "data"
 
-#: Fraction of the analysed frames used as MSD correlation depth by MFDA. Fixed
+#: Fraction of the analyzed frames used as MSD correlation depth by MFDA. Fixed
 #: convention (30 %): the long-lag end of an MSD is averaged over few windows
 #: and noisy, so only the first 30 % of the trajectory length is used.
 MFDA_MSD_DEPTH_FRACTION = 0.30
@@ -70,9 +70,9 @@ class MDProtocol:
         i.e. the paper-I input exactly. Such a protocol cannot resume: an
         interrupted evaluation starts again in a new attempt directory.
     minimize_max_iter : int
-        Iteration cap of the energy minimisation.
+        Iteration cap of the energy minimization.
     minimize_max_eval : int
-        Force-evaluation cap of the energy minimisation.
+        Force-evaluation cap of the energy minimization.
     travis_depth : int | None
         MSD correlation depth in frames written into the TRAVIS input, or None
         to keep the answer of the TRAVIS template.

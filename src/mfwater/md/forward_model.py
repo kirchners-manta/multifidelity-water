@@ -68,7 +68,7 @@ class ForwardModel(Protocol):
 
 
 def _check_theta(theta: np.ndarray) -> np.ndarray:
-    """Validate and normalise a parameter vector.
+    """Validate and normalize a parameter vector.
 
     Parameters
     ----------

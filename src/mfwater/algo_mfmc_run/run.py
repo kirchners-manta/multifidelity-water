@@ -127,7 +127,7 @@ def build_settings(cfg: MFMCRunConfig, seed: int) -> dict[str, Any]:
     Returns
     -------
     dict
-        JSON-serialisable manifest content.
+        JSON-serializable manifest content.
     """
     return {
         "algorithm": "mfmc-run",

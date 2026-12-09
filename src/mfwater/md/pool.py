@@ -20,7 +20,7 @@ Claiming protocol (per evaluation directory ``<cache>/N{n}/{key_hash}/``)::
   ``O_EXCL``; of several competing jobs exactly one succeeds. Old claims and
   attempt directories are never modified or deleted, so the MD pipeline resumes
   from restart files of earlier attempts.
-* Claims are never released. A finished task is recognised by ``result.json``;
+* Claims are never released. A finished task is recognized by ``result.json``;
   a task that failed in this call keeps its claim, which becomes stale after
   ``stale_timeout`` once the heartbeat stops.
 * A job that is resubmitted after a crash has to wait ``stale_timeout`` for its

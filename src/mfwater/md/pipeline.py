@@ -1028,7 +1028,7 @@ class MDForwardModel:
             self.last_attempt_dirs = [attempt]
             self._run_lammps(n_molecules, simout, "input.lmp")
             self.last_cost = self._record_cost([attempt])
-            return self._analyse(msd, "../simout/prod.lammpstrj")
+            return self._analyze(msd, "../simout/prod.lammpstrj")
 
         step, restart_file = point
         # Record the source first: previous attempts are only read, never changed.
@@ -1049,7 +1049,7 @@ class MDForwardModel:
             last_step=self.protocol.prod_end_step,
             spacing=self.protocol.dump_every,
         )
-        return self._analyse(msd, COMBINED_TRAJECTORY)
+        return self._analyze(msd, COMBINED_TRAJECTORY)
 
     def _record_cost(self, attempts: Sequence[Path]) -> dict[str, Any]:
         """Read the cost of an evaluation from the LAMMPS logs of its attempts.
@@ -1188,7 +1188,7 @@ class MDForwardModel:
         if not (simout / "prod.lammpstrj").exists():
             raise RuntimeError(f"LAMMPS did not write {simout / 'prod.lammpstrj'}.")
 
-    def _analyse(self, msd: Path, trajectory: str) -> float:
+    def _analyze(self, msd: Path, trajectory: str) -> float:
         """Run TRAVIS and msdiff (as in paper I) and parse D.
 
         msdiff reads the box lengths from ``travis.log`` in ``msd`` (the stdout

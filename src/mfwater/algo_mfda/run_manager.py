@@ -56,7 +56,7 @@ MANIFEST_NAME = "manifest.json"
 #: change alters the results of a replay with identical settings (a restart
 #: would then silently mix old cached evaluations with new chain logic).
 #: 1 = initial scheme, 2 = burn-in added to the chain length,
-#: 3 = MD protocol (250 ps equilibration + 1 ns production, longer minimiser cap),
+#: 3 = MD protocol (250 ps equilibration + 1 ns production, longer minimizer cap),
 #: 4 = per-level likelihood with likelihood width t_k and finite-size correction C_k,
 #: 5 = experimental variance of the likelihood is the squared standard deviation of
 #: the reference values instead of the squared standard error. The bump also covers
@@ -181,7 +181,7 @@ def build_settings(args: argparse.Namespace, seed: int) -> dict[str, Any]:
     Returns
     -------
     dict
-        JSON-serialisable settings, the content of the manifest.
+        JSON-serializable settings, the content of the manifest.
     """
     molecules = as_int_list(args.n_molecules)
     # resolved C_k are stored too: replay depends on the numbers, not only on the name

@@ -32,7 +32,7 @@ set type 2 charge -0.89520000  # Ow
 
 # remove energy hotspots
 # generous caps (10000 iterations / 100000 force evaluations): with 100 the
-# minimiser can stop before converging (N=16 needed 119); extra cost is seconds
+# minimizer can stop before converging (N=16 needed 119); extra cost is seconds
 minimize 1.0e-4 1.0e-6 10000 100000
 reset_timestep 0
 
@@ -64,7 +64,7 @@ dump dEQUI all custom 1000 equi.lammpstrj id element xu yu zu
 dump_modify dEQUI element H O sort id
 
 # restart files every 100 ps; '*' is replaced by the timestep, so no file is ever
-# overwritten (placed after minimize/reset_timestep: no file from the minimiser)
+# overwritten (placed after minimize/reset_timestep: no file from the minimizer)
 restart 100000 restart.*
 
 # equilibration
