@@ -12,8 +12,24 @@ error (key ``regenerated_for``). It was rewritten with ``run_summary`` below fro
 the same arguments and seed; with the old variance ``sigma_exp^2 / alpha`` in
 ``log_likelihood`` the new code reproduces the old file bit for bit.
 
-Do not regenerate the file to make a failing test pass: a failure means that
-existing caches, manifests or running chains would be invalidated.
+The file was re-recorded once more, with ``run_summary`` from the same
+arguments and seed (key ``rerecorded_for``), because the test had never passed
+on Linux. The old file was recorded on macOS arm64. There,
+``numpy.random.Generator.normal`` computes ``loc + scale * z`` with a fused
+multiply-add, which rounds once instead of twice, so about one draw in a
+hundred differs in the last bit from the same draw on Linux x86_64. Because the
+cache key holds the exact value of ``theta``, such a difference changes cache
+directories, seeds and the path of the chain. The code now forms
+``loc + scale * z`` explicitly from ``Generator.standard_normal``, which gives
+the Linux x86_64 bits on every platform (``test_platform_independence.py``).
+The new file therefore holds the values that Linux produced before this change;
+its combined estimator equals that of the failing Linux CI runs bit for bit.
+Caches made on Linux stay valid, whereas caches made on macOS arm64 before this
+change do not.
+
+These two cases are the only exceptions. Do not regenerate the file to make a
+failing test pass: a failure means that existing caches, manifests or running
+chains would be invalidated.
 """
 
 from __future__ import annotations
