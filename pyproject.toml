@@ -1,6 +1,48 @@
 [build-system]
-  requires = ["setuptools"]
+  # 77.0.3: PEP 639 license expressions and license-files in [project]
+  requires = ["setuptools>=77.0.3"]
   build-backend = "setuptools.build_meta"
+
+[project]
+  name = "mfwater"
+  dynamic = ["version"]
+  readme = "README.md"
+  authors = [{ name = "Tom Frömbgen" }]
+  license = "MIT"
+  license-files = ["LICENSE.md"]
+  classifiers = [
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
+  ]
+  requires-python = ">=3.12"
+  dependencies = ["h5py", "numpy"]
+
+[project.optional-dependencies]
+  dev = ["covdefaults", "coverage", "pre-commit", "pylint", "pytest", "ruff", "tox"]
+
+[project.scripts]
+  mfwater = "mfwater:console_entry_point"
+
+[tool.setuptools.dynamic]
+  version = { attr = "mfwater.__version__.__version__" }
+
+[tool.setuptools.packages.find]
+  where = ["src"]
+
+[tool.setuptools.package-data]
+  mfwater = [
+    "algo_chemical_model/data/*",
+    "algo_mfda/data/*",
+    "md/data/*",
+    "algo_mfda/data/clusters/*",
+  ]
 
 [tool.pytest.ini_options]
   testpaths = ["test"]
@@ -8,7 +50,7 @@
 
 
 [tool.ruff]
-  # oldest supported version (setup.cfg: python_requires)
+  # oldest supported version (pyproject.toml: requires-python)
   target-version = "py312"
 
 [tool.ruff.lint]
@@ -21,7 +63,7 @@
 
 
 [tool.mypy]
-  # check against the oldest supported version (setup.cfg: python_requires)
+  # check against the oldest supported version (pyproject.toml: requires-python)
   python_version = "3.12"
   check_untyped_defs = true
   disallow_any_generics = true

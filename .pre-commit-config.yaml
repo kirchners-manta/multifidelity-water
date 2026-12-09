@@ -1,6 +1,6 @@
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+    rev: v6.0.0
     hooks:
       # TRAVIS input files: blank lines are answers (accept default), keep them verbatim
       - id: trailing-whitespace
@@ -14,23 +14,23 @@ repos:
       - id: debug-statements
         language_version: python3
 
-  - repo: https://github.com/asottile/setup-cfg-fmt
-    rev: v2.7.0
+  # validates [project] and [tool.setuptools] against the PEP 621 / setuptools schemas
+  - repo: https://github.com/abravalheri/validate-pyproject
+    rev: v0.27
     hooks:
-      - id: setup-cfg-fmt
-        args: [--include-version-classifiers, --min-py-version, "3.12", --max-py-version, "3.14"]
+      - id: validate-pyproject
 
   # ruff replaces pyupgrade (UP rules), isort (I rules) and black (ruff-format);
   # rule selection and target version live in pyproject.toml
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.5
+    rev: v0.17.6
     hooks:
       - id: ruff-check
         args: [--fix]
       - id: ruff-format
 
   - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.15.0
+    rev: v2.4.1
     hooks:
       - id: mypy
         additional_dependencies: [numpy]

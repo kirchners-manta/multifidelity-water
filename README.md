@@ -21,6 +21,8 @@ git clone git@github.com:kirchners-manta/multifidelity-water.git
 cd multifidelity-water
 pip install .
 ```
+The package metadata, dependencies and tool settings are all in `pyproject.toml`.
+For development, install the conda environment with `conda env create -f environment.yaml` (conda-forge only) and then `pip install -e .`.
 
 ## Usage
 The tool can be used from the command line:

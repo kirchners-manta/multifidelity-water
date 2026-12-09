@@ -1,8 +1,8 @@
 # conda env create -f environment.yaml
 name: mfwater
 channels:
-  - defaults
   - conda-forge
+  - nodefaults
 dependencies:
   - python>=3.12
   - ruff
