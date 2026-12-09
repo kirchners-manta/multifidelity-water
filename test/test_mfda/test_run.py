@@ -481,7 +481,7 @@ def test_toml_options(tmp_path: Path) -> None:
 
 
 def test_write_manifest_leaves_no_temporary_file_on_error(tmp_path: Path) -> None:
-    """A manifest that cannot be serialised leaves neither a target nor a temporary file."""
+    """A manifest that cannot be serialized leaves neither a target nor a temporary file."""
     with pytest.raises(TypeError):
         run_manager.write_manifest(tmp_path / "manifest.json", {"a": {1, 2}})
     assert list(tmp_path.iterdir()) == []

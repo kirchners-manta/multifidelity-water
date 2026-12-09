@@ -37,7 +37,7 @@ def build_default_input(args: argparse.Namespace) -> int:
         evaluations per model (single value or list). If ``n_molecules`` is ``None``,
         the defaults are powers of two from ``2**(n_models + 4)`` down to ``2**5``
         molecules; if ``n_evals`` is ``None``, 100 evaluations per model. The values
-        are normalised to lists in place on ``args``.
+        are normalized to lists in place on ``args``.
 
     Returns
     -------

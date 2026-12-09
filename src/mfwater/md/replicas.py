@@ -163,7 +163,7 @@ class ReplicatedForwardModel:
         Raises
         ------
         ValueError
-            If ``theta`` is invalid or a stored result is inconsistent.
+            If a stored result is inconsistent.
         RuntimeError
             If a wrapped model fails or returns a non-finite value.
         """

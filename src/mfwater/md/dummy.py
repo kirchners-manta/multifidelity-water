@@ -8,6 +8,7 @@ value is a random number that is fixed by ``(N, theta)``.
 from __future__ import annotations
 
 import numpy as np
+import numpy.typing as npt
 
 from .. import constants
 from .keys import derive_seeds, evaluation_key, key_hash
@@ -28,7 +29,7 @@ class DummyForwardModel:
     def __call__(
         self,
         n_molecules: int,
-        theta: np.ndarray,
+        theta: npt.NDArray[np.float64],
         seeds: tuple[int, int] | None = None,
     ) -> float:
         """Evaluate the dummy model.
@@ -48,12 +49,6 @@ class DummyForwardModel:
         -------
         float
             Dummy diffusion coefficient in 1e-9 m^2/s.
-
-        Raises
-        ------
-        ValueError
-            If ``theta`` or ``seeds`` are invalid
-            (:func:`mfwater.md.keys.evaluation_key`).
         """
         key = evaluation_key(n_molecules, theta, seeds=seeds)
         if seeds is None:

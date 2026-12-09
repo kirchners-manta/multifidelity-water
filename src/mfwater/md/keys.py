@@ -29,6 +29,7 @@ import hashlib
 from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 
 #: Largest seed accepted by LAMMPS/packmol (signed 32 bit integer).
 MAX_SEED = 2**31 - 1
@@ -42,7 +43,7 @@ EvaluationKey = tuple[Any, ...]
 
 def evaluation_key(
     n_molecules: int,
-    theta: np.ndarray,
+    theta: npt.NDArray[np.float64],
     protocol: str = LEGACY_PROTOCOL,
     orthoboxy: bool = False,
     seeds: tuple[int, int] | None = None,

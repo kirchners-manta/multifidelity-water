@@ -1,6 +1,6 @@
 """Run management for MFDA chains: manifest, parallel chains, restart, smoke test.
 
-Technical side. This module organises a ``markov-chain`` run around the
+Technical side. This module organizes a ``markov-chain`` run around the
 sampler and contains no part of the algorithm. The sampler is called in one
 place, :func:`_run_one_chain`, as ``run_chain(config, forward, rng, seed)``
 (:func:`.engine.run_chain`).

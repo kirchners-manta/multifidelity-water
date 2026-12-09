@@ -134,6 +134,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+import numpy.typing as npt
 
 from ..md.forward_model import ForwardModel
 from .problem import REFERENCE_DIFFUSION_COEFFICIENTS
@@ -204,9 +205,9 @@ class MFDAConfig:
 
     molecules: tuple[int, ...]
     subchain_lengths: tuple[int, ...]
-    means: np.ndarray
-    kernel_noise: np.ndarray
-    free_mask: np.ndarray
+    means: npt.NDArray[np.float64]
+    kernel_noise: npt.NDArray[np.float64]
+    free_mask: npt.NDArray[np.bool_]
     chain_length: int
     n_burnin: int
     likelihood_widths: tuple[float, ...]
@@ -317,8 +318,8 @@ class ChainState:
         Proposals per level (one per sample for the levels ``i < eta``).
     """
 
-    samples: list[list[np.ndarray]]
-    proposals: list[list[np.ndarray]]
+    samples: list[list[npt.NDArray[np.float64]]]
+    proposals: list[list[npt.NDArray[np.float64]]]
 
     @classmethod
     def empty(cls, n_levels: int) -> ChainState:
@@ -395,10 +396,10 @@ class ChainResult:
         ``B + M_1`` fine steps, the stored lists hold the ``M_1`` kept ones).
     """
 
-    samples: list[np.ndarray]
-    proposals: list[np.ndarray]
-    estimator: np.ndarray
-    contributions: list[np.ndarray]
+    samples: list[npt.NDArray[np.float64]]
+    proposals: list[npt.NDArray[np.float64]]
+    estimator: npt.NDArray[np.float64]
+    contributions: list[npt.NDArray[np.float64]]
     seed: int | None
     n_burnin: int
 
@@ -469,13 +470,13 @@ def run_chain(
 
 
 def mfda_step(
-    current: np.ndarray,
+    current: npt.NDArray[np.float64],
     level: int,
     config: MFDAConfig,
     state: ChainState,
     forward: ForwardModel,
     rng: np.random.Generator,
-) -> np.ndarray:
+) -> npt.NDArray[np.float64]:
     """Perform one delayed-acceptance step on a level ``i < eta``.
 
     This is one pass through the loop of ``MultifidelityMCMC`` (SI), the step
@@ -548,14 +549,14 @@ def mfda_step(
 
 
 def multifidelity_markov_chain(
-    initial_sample: np.ndarray,
+    initial_sample: npt.NDArray[np.float64],
     level: int,
     length: int,
     config: MFDAConfig,
     state: ChainState,
     forward: ForwardModel,
     rng: np.random.Generator,
-) -> list[np.ndarray]:
+) -> list[npt.NDArray[np.float64]]:
     """Generate a chain of ``M`` steps on a level ``i < eta``.
 
     This is the loop of ``MultifidelityMCMC`` (SI) over ``j = 0, ..., M - 1``;
@@ -586,7 +587,7 @@ def multifidelity_markov_chain(
         The chain ``theta^i_1, ..., theta^i_M`` generated on this level.
     """
     current = initial_sample
-    subchain: list[np.ndarray] = []
+    subchain: list[npt.NDArray[np.float64]] = []
 
     if config.print_level == 1:
         print(f"MFDA:       level {level}, chain length {length}  start.")
@@ -602,14 +603,14 @@ def multifidelity_markov_chain(
 
 
 def chemical_mh(
-    initial_sample: np.ndarray,
+    initial_sample: npt.NDArray[np.float64],
     level: int,
     length: int,
     config: MFDAConfig,
     state: ChainState,
     forward: ForwardModel,
     rng: np.random.Generator,
-) -> list[np.ndarray]:
+) -> list[npt.NDArray[np.float64]]:
     """Metropolis-Hastings on the coarsest level (SI: ``ChemicalMH``).
 
     Every step ``j`` draws a proposal ``theta' ~ Q(theta^i_j, .)`` and accepts
@@ -646,7 +647,7 @@ def chemical_mh(
     mols = config.molecules[level - 1]
     likelihood_width, fs_corr = config.level_settings(level)
     current = initial_sample
-    subchain: list[np.ndarray] = []
+    subchain: list[npt.NDArray[np.float64]] = []
 
     if config.print_level == 1:
         print(f"ChemicalMH: level {level}, chain length {length}  start.")
@@ -686,8 +687,8 @@ def chemical_mh(
 def acceptance_probability(
     level: int,
     config: MFDAConfig,
-    current_sample: np.ndarray,
-    proposal: np.ndarray,
+    current_sample: npt.NDArray[np.float64],
+    proposal: npt.NDArray[np.float64],
     forward: ForwardModel,
 ) -> float:
     """Delayed-acceptance probability of a proposal from the coarser level.
@@ -741,11 +742,11 @@ def acceptance_probability(
 
 
 def proposal_kernel(
-    kernel_means: np.ndarray,
-    kernel_noise: np.ndarray,
+    kernel_means: npt.NDArray[np.float64],
+    kernel_noise: npt.NDArray[np.float64],
     rng: np.random.Generator,
-    free_mask: np.ndarray | None = None,
-) -> np.ndarray:
+    free_mask: npt.NDArray[np.bool_] | None = None,
+) -> npt.NDArray[np.float64]:
     """Draw from the Gaussian kernel ``N(kernel_means, diag(kernel_noise**2))``.
 
     This is the proposal kernel ``Q(theta, .)`` of the SI, restricted to the
@@ -825,10 +826,10 @@ def log_likelihood(
 
 
 def log_prior(
-    sample: np.ndarray,
-    means: np.ndarray,
-    kernel_noise: np.ndarray,
-    free_mask: np.ndarray,
+    sample: npt.NDArray[np.float64],
+    means: npt.NDArray[np.float64],
+    kernel_noise: npt.NDArray[np.float64],
+    free_mask: npt.NDArray[np.bool_],
 ) -> float:
     """Logarithmic Gaussian prior ``pi_prior`` over the calibrated components.
 
@@ -863,8 +864,8 @@ def log_prior(
 
 
 def mfda_estimator(
-    samples: list[np.ndarray], proposals: list[np.ndarray]
-) -> tuple[np.ndarray, list[np.ndarray]]:
+    samples: list[npt.NDArray[np.float64]], proposals: list[npt.NDArray[np.float64]]
+) -> tuple[npt.NDArray[np.float64], list[npt.NDArray[np.float64]]]:
     """Multilevel estimator ``theta_hat`` of the posterior mean.
 
     This is step 3 of ``MarkovChain`` (SI):
@@ -899,7 +900,7 @@ def mfda_estimator(
         mean of row ``eta`` of ``X``.
     """
     n_levels = len(samples)
-    contributions: list[np.ndarray] = []
+    contributions: list[npt.NDArray[np.float64]] = []
     for i in range(n_levels):
         mean_x = np.mean(samples[i], axis=0)
         if i == n_levels - 1:

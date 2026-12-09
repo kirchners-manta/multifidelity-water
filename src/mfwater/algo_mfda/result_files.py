@@ -19,6 +19,7 @@ from typing import Any
 
 import h5py
 import numpy as np
+import numpy.typing as npt
 
 from .engine import ChainResult, MFDAConfig
 
@@ -119,7 +120,7 @@ def load_finished_chain(path: Path, chain: int) -> dict[str, Any]:
 
 def write_summary(
     path: Path, results: Sequence[dict[str, Any]], settings: dict[str, Any]
-) -> np.ndarray:
+) -> npt.NDArray[np.float64]:
     """Write the combined summary file and return the combined estimator.
 
     Datasets: ``estimators`` (one row per chain), ``estimator`` (their mean)

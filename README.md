@@ -505,9 +505,9 @@ The technical part builds the first three arguments. The fourth, the seed of the
 `run_chain` returns the samples `X` and the proposals `X'` of all levels after the burn-in, together with the estimator of the chain.
 
 Four things in `engine.py` are not mathematics.
-First, the error messages of `MFDAConfig` name command-line options, because the class also checks the values given by the user.
+First, the error messages of `MFDAConfig` name command-line options, because the class also checks the values given by the user. It checks only what neither argparse nor `arguments.py` has checked before: at least two levels, strictly decreasing molecule numbers, one subchain length per coarse level and finite likelihood widths.
 Second, `multifidelity_markov_chain` and `chemical_mh` print one line at the start and at the end of every chain if `print_level` is 1.
-Third, the field `replicas` is checked in `MFDAConfig` but enters no formula; the average over the replicas is formed by the forward model.
+Third, the field `replicas` of `MFDAConfig` enters no formula; it is carried along for the forward model, which forms the average over the replicas.
 Fourth, `run_chain` copies the seed into its result without using it.
 
 **Table 1.** Where the five algorithms of the SI are implemented. The functions of the first four algorithms are in `src/mfwater/algo_mfda/engine.py`.
