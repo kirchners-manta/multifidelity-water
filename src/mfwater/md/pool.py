@@ -1,5 +1,9 @@
 """Evaluation pool: run many MD evaluations concurrently, across SLURM jobs.
 
+Technical side. The pool is used by ``mfmc-run`` only. A ``markov-chain`` run
+does not use it, because a Markov chain needs its evaluations one after the
+other.
+
 :func:`run_pool` packs evaluations (tasks) onto the cores of one allocation and
 lets several jobs work on the same cache directory without computing a task
 twice.
@@ -134,7 +138,13 @@ class PoolResult:
 
     @property
     def exit_code(self) -> int:
-        """Return 1 if any task failed, else 0 (waiting is not an error)."""
+        """Return 1 if any task failed, else 0 (waiting is not an error).
+
+        Returns
+        -------
+        int
+            Exit code for the calling program.
+        """
         return 1 if self.status is PoolStatus.FAILED else 0
 
 
@@ -199,7 +209,18 @@ def _owner_files(entry: Path) -> tuple[Path, int] | None:
 
 
 def _heartbeat_path(claim_file: Path) -> Path:
-    """Return the heartbeat file belonging to a claim file."""
+    """Return the heartbeat file belonging to a claim file.
+
+    Parameters
+    ----------
+    claim_file : Path
+        ``claim.json`` or ``claim_takeover_<k>.json``.
+
+    Returns
+    -------
+    Path
+        The same path with the suffix ``.heartbeat``.
+    """
     return claim_file.with_suffix(".heartbeat")
 
 
@@ -299,7 +320,27 @@ def _worker(
 
 @dataclass(eq=False)
 class _State:
-    """Bookkeeping of one task inside :func:`run_pool`."""
+    """Bookkeeping of one task inside :func:`run_pool`.
+
+    Parameters
+    ----------
+    task : Task
+        The evaluation.
+    entry : Path
+        Its evaluation directory ``<cache>/N{n}/{key_hash}``.
+    ncpu : int
+        Cores the task occupies while it runs.
+    label : str
+        Description used in log lines and failure records.
+    claim : Path | None, optional
+        Claim file held by this call, None before the task is claimed.
+    attempts : int, optional
+        Number of times the task was started in this call.
+    start : float, optional
+        Start time of the running attempt (``time.time()``).
+    executor : ProcessPoolExecutor | None, optional
+        Executor of the running attempt.
+    """
 
     task: Task
     entry: Path
@@ -398,9 +439,29 @@ def run_pool(
     if log is None:
 
         def log(msg: str) -> None:
+            """Print one event line without buffering.
+
+            Parameters
+            ----------
+            msg : str
+                The line.
+            """
             print(msg, flush=True)
 
     def ncpu_for(n: int) -> int:
+        """Return the number of cores of one task.
+
+        Parameters
+        ----------
+        n : int
+            Number of molecules.
+
+        Returns
+        -------
+        int
+            ``ncpu_of(n)`` if given, else ``forward.model.n_mpi(n)`` if the
+            wrapped model has this method, else 1.
+        """
         if ncpu_of is not None:
             return int(ncpu_of(n))
         n_mpi = getattr(forward.model, "n_mpi", None)
@@ -428,6 +489,13 @@ def run_pool(
     waiting_since: float | None = None
 
     def start(st: _State) -> None:
+        """Start a claimed task in its own worker process.
+
+        Parameters
+        ----------
+        st : _State
+            The task; its cores are taken from ``free``.
+        """
         nonlocal free
         free -= st.ncpu
         st.attempts += 1
@@ -440,6 +508,13 @@ def run_pool(
         log(f"start  {st.label} (attempt {st.attempts}, free cores {free})")
 
     def mark_cached(st: _State) -> None:
+        """Count a pending task whose result already exists on disk.
+
+        Parameters
+        ----------
+        st : _State
+            The task; it is removed from ``pending``.
+        """
         pending.remove(st)
         result.n_cached += 1
         log(f"cached {st.label}")

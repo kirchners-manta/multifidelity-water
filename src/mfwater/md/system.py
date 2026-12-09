@@ -1,5 +1,9 @@
 """System geometry and parallel resources of one MD evaluation.
 
+Technical side, with one link to the mathematics: the box length of
+:func:`calc_box_size` is the length ``L_l`` in the finite-size correction of
+the MFDA likelihood (:mod:`mfwater.algo_mfda.finite_size`).
+
 These helpers are shared by the paper-I workflow (``algo_chemical_model``), the
 MFDA algorithm and the MFMC forward pipeline. They are re-exported from
 ``mfwater.algo_chemical_model.chemical_model`` for backward compatibility.
@@ -7,7 +11,7 @@ MFDA algorithm and the MFMC forward pipeline. They are re-exported from
 
 from __future__ import annotations
 
-from ..argparser import constants
+from .. import constants
 
 
 def calc_box_size(
@@ -16,28 +20,29 @@ def calc_box_size(
     rho: float = constants.WATER_DENSITY_298,
     m: float = constants.WATER_MASS,
 ) -> list[float]:
-    """
-    Calculate the box size of an MD simulation box of molecules.
+    """Calculate the box size of an MD simulation box of molecules.
+
+    The volume follows from the number of molecules at fixed density,
+    ``V = n m / (rho N_A)``, so the box length grows with ``n**(1/3)``.
 
     Parameters
     ----------
     n : int
         Number of molecules in the box.
     orthoboxy_shape : bool
-        If True, the box is tetragonal with lx = ly /= lz. Useful for OrthoBoXY simulations.
+        If True, the box is tetragonal with ``lx = ly != lz`` and
+        ``lz / lx = constants.ORTHOBOXY_RATIO`` (OrthoBoXY simulations).
         If False, the box is cubic.
     rho : float, optional
         Density of the box, by default 0.997 g/cm^3 (for water at 298.15 K).
-    m: float, optional
-        Mass of the molecules, by default 18.01528 g/mol (for water).
-
+    m : float, optional
+        Molar mass of the molecules, by default 18.01528 g/mol (for water).
 
     Returns
     -------
     list[float]
         The box size in x, y, and z direction in Angstrom.
     """
-
     # calculate the volume of the box in cm^3
     v = n * m / (rho * constants.NA)
 
@@ -52,8 +57,7 @@ def calc_box_size(
 
 
 def calc_cpus(n: int) -> int:
-    """
-    Calculate the number of CPUs to use for the simulation.
+    """Calculate the number of CPUs to use for the simulation.
 
     The thresholds come from a scaling benchmark on Marvin (Intel Sapphire Rapids
     nodes, shared, LAMMPS 23Jun2022, OPC3 water, 100 000 timed steps, 5 replicas):

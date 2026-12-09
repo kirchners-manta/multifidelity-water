@@ -163,6 +163,10 @@ def select_models(
     return best, v_star
 
 
+class BudgetTooSmallError(ValueError):
+    """The budget does not allow one evaluation of the high-fidelity model."""
+
+
 def allocate(
     rho: npt.NDArray[np.float64], w: npt.NDArray[np.float64], budget: float
 ) -> tuple[npt.NDArray[np.int64], float]:
@@ -194,9 +198,9 @@ def allocate(
 
     Raises
     ------
-    ValueError
-        If ``floor(m_1) = 0``, i.e. the budget is too small. The message states the
-        minimal budget required for one high-fidelity evaluation.
+    BudgetTooSmallError
+        If ``floor(m_1) = 0``. The message states the minimal budget required for one
+        high-fidelity evaluation. This is a subclass of ``ValueError``.
     """
     delta = _rho_differences(rho)
 
@@ -209,7 +213,7 @@ def allocate(
     # The budget comes from the user. With m_1 = 0 the estimator would be NaN (mean of an
     # empty sample), so fail here and state the minimal budget instead.
     if np.floor(m1) < 1:
-        raise ValueError(
+        raise BudgetTooSmallError(
             f"Budget {budget:g} is too small: the high-fidelity model must be evaluated "
             f"at least once. A budget of at least {cost_per_hf:.6g} is needed for "
             f"these models."

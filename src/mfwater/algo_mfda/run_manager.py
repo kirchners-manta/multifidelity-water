@@ -1,5 +1,26 @@
 """Run management for MFDA chains: manifest, parallel chains, restart, smoke test.
 
+Technical side. This module organises a ``markov-chain`` run around the
+sampler and contains no part of the algorithm. The sampler is called in one
+place, :func:`_run_one_chain`, as ``run_chain(config, forward, rng, seed)``
+(:func:`.engine.run_chain`).
+
+What :func:`markov_chain_eval` does, in order:
+
+1. :func:`prepare_run` checks the arguments and refuses a run whose summary
+   file exists. Then it creates the run directory and writes the manifest, or
+   compares the arguments with the manifest of an existing run directory
+   (restart). In both cases it keeps a copy of the configuration file given
+   with ``-c`` in the run directory.
+2. :func:`run_chains` runs the unfinished chains at the same time, each in its
+   own process. If only one chain is left to run, it runs in the calling
+   process. For each chain, :func:`_run_one_chain` builds the configuration,
+   the forward model with its cache and the random number generator
+   ``default_rng([seed, chain])``, runs the sampler and writes
+   ``chain_{c:03d}.hdf5``.
+3. The summary file is written from the estimators of all chains: their mean,
+   which is the estimator of the run, and their standard deviation.
+
 Run directory layout (``--workdir``)::
 
     manifest.json                 arguments, seed, algorithm and package version, git hash
@@ -25,31 +46,30 @@ import os
 import secrets
 import subprocess
 import time
-from collections.abc import Sequence
+import uuid
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
-import h5py
 import numpy as np
 
 from ..__version__ import __version__
-from ..argparser import constants
-from ..md.forward_model import DummyForwardModel, ForwardModel
+from ..md.dummy import DummyForwardModel
+from ..md.forward_model import ForwardModel
 from ..md.pipeline import MDForwardModel
 from ..md.replicas import ReplicatedForwardModel
 from ..md.system import calc_cpus
-from .markov_chain import (
+from .arguments import (
     as_int_list,
     build_config,
     make_config,
     resolve_likelihood_settings,
     resolve_replicas,
     resolve_subchain_lengths,
-    run_chain,
-    write_results,
 )
-from .multifidelity_mcmc import MFDAConfig
+from .engine import MFDAConfig, run_chain
+from .problem import PRIOR_MEANS
+from .result_files import load_finished_chain, write_results, write_summary
 
 MANIFEST_NAME = "manifest.json"
 
@@ -58,7 +78,7 @@ MANIFEST_NAME = "manifest.json"
 #: would then silently mix old cached evaluations with new chain logic).
 #: 1 = initial scheme, 2 = burn-in added to the chain length,
 #: 3 = MD protocol (250 ps equilibration + 1 ns production, longer minimizer cap),
-#: 4 = per-level likelihood with likelihood width t_k and finite-size correction C_k,
+#: 4 = per-level likelihood with likelihood width t_l and finite-size correction C_l,
 #: 5 = experimental variance of the likelihood is the squared standard deviation of
 #: the reference values instead of the squared standard error. The bump also covers
 #: the per-level ``replicas`` option merged just before: a run directory started
@@ -84,16 +104,9 @@ _STRICT_KEYS = (
     "seed",
 )
 
-#: Entries whose change only prints a warning on a restart (see :func:`check_manifest`).
-_WARN_KEYS = ("git_hash", "git_dirty", "version")
-
-#: Stored for the record but never compared: ``lammps_cmd`` may change between
-#: restarts (e.g. ``mpirun`` -> ``srun``), ``print_level`` does not affect results.
-_STORED_ONLY_KEYS = ("lammps_cmd", "print_level")
-
 
 def make_inner_model(settings: dict[str, Any], cache_dir: Path) -> ForwardModel:
-    """Create the (uncached) forward model selected on the command line.
+    """Create the (uncached) forward model selected by ``--forward-model``.
 
     Parameters
     ----------
@@ -116,13 +129,21 @@ def make_inner_model(settings: dict[str, Any], cache_dir: Path) -> ForwardModel:
     )
 
 
-def _git_hash() -> str | None:
+def git_hash() -> str | None:
     """Return the git hash of the package source, or ``None`` if unavailable.
+
+    The hash is stored in the manifest of a run, so that the code version that
+    produced a result can be found again. On a restart a different hash only
+    prints a warning. The manifests of ``markov-chain`` and of ``mfmc-run``
+    both use this function.
 
     Returns
     -------
     str or None
-        Output of ``git rev-parse HEAD`` in the package directory.
+        Output of ``git rev-parse HEAD`` in the directory of this module, that
+        is, the commit of the checkout the package is imported from. ``None``
+        if git is not installed or the package is not in a git checkout (for
+        example after ``pip install``).
     """
     try:
         out = subprocess.run(
@@ -137,14 +158,20 @@ def _git_hash() -> str | None:
     return out.stdout.strip() or None
 
 
-def _git_dirty() -> bool | None:
+def git_dirty() -> bool | None:
     """Return whether the package source has uncommitted changes.
+
+    With uncommitted changes the git hash does not identify the code that ran.
+    The flag is therefore stored in the manifest next to the hash (see
+    :func:`git_hash`), and a restart prints a warning if it is set. The
+    manifests of ``markov-chain`` and of ``mfmc-run`` both use this function.
 
     Returns
     -------
     bool or None
-        ``True`` if ``git status --porcelain`` in the package directory is
-        non-empty, ``None`` if git is unavailable.
+        ``True`` if ``git status --porcelain`` in the directory of this module
+        prints anything, ``False`` if it prints nothing, and ``None`` if git
+        is not installed or the package is not in a git checkout.
     """
     try:
         out = subprocess.run(
@@ -162,7 +189,7 @@ def build_settings(args: argparse.Namespace, seed: int) -> dict[str, Any]:
     """Collect all settings of a run.
 
     ``lammps_cmd`` and ``print_level`` are stored but not compared on a restart
-    (see ``_STORED_ONLY_KEYS``). The number of levels is
+    (see :func:`check_manifest`). The number of levels is
     ``len(--molecules)``; ``--models`` is ignored.
 
     Parameters
@@ -176,9 +203,17 @@ def build_settings(args: argparse.Namespace, seed: int) -> dict[str, Any]:
     -------
     dict
         JSON-serializable settings, the content of the manifest.
+
+    Raises
+    ------
+    ValueError
+        If ``--likelihood-widths`` or ``--fs-correction`` is missing, the
+        number of likelihood widths or of replicas differs from the number of
+        levels. A missing
+        ``--replicas`` is no error: it stands for one replica on every level.
     """
     molecules = as_int_list(args.n_molecules)
-    # resolved C_k are stored too: replay depends on the numbers, not only on the name
+    # resolved C_l are stored too: replay depends on the numbers, not only on the name
     likelihood_widths, fs_corrections = resolve_likelihood_settings(args)
     return {
         "algorithm_version": ALGORITHM_VERSION,
@@ -200,14 +235,19 @@ def build_settings(args: argparse.Namespace, seed: int) -> dict[str, Any]:
         "n_chains": int(args.n_chains),
         "seed": int(seed),
         "version": __version__,
-        "git_hash": _git_hash(),
-        "git_dirty": _git_dirty(),
+        "git_hash": git_hash(),
+        "git_dirty": git_dirty(),
         "print_level": int(args.print_level),
     }
 
 
 def config_from_settings(settings: dict[str, Any]) -> MFDAConfig:
     """Build the algorithm settings from the manifest settings.
+
+    Every chain uses this function, so the sampler runs with the settings
+    that were compared with the manifest. On a restart these are the settings
+    of the current command line; ``print_level``, which is not compared, may
+    differ from the manifest.
 
     Parameters
     ----------
@@ -218,6 +258,11 @@ def config_from_settings(settings: dict[str, Any]) -> MFDAConfig:
     -------
     MFDAConfig
         Algorithm settings.
+
+    Raises
+    ------
+    ValueError
+        If :class:`~.engine.MFDAConfig` rejects the settings.
     """
     return make_config(
         settings["molecules"],
@@ -248,28 +293,35 @@ def write_manifest(path: Path, settings: dict[str, Any]) -> None:
         If ``path`` exists.
     """
     # Hard link of a temporary file: atomic, and fails if the target exists.
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    with open(tmp, "x", encoding="utf-8") as f:
-        json.dump(settings, f, indent=2)
-        f.flush()
-        os.fsync(f.fileno())
+    # random name: a leftover or a process with the same id elsewhere cannot collide
+    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
     try:
+        with open(tmp, "x", encoding="utf-8") as f:
+            json.dump(settings, f, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
         os.link(tmp, path)
     finally:
-        # only our own temporary file is removed
-        tmp.unlink()
+        # only our own temporary file is removed; it does not exist if open failed
+        tmp.unlink(missing_ok=True)
 
 
 def check_manifest(stored: dict[str, Any], settings: dict[str, Any]) -> None:
     """Compare the stored manifest with the current settings.
 
-    Entries in ``_STRICT_KEYS`` must be identical. A manifest without
+    Entries in ``_STRICT_KEYS`` must be identical, except ``fs_corrections``, which
+    is a list of floats computed from constants at every start: its entries must
+    agree within a relative tolerance of ``1e-9`` (the last bit may differ between
+    machines or numpy versions). A restart then uses the stored values, see
+    :func:`prepare_run`. A manifest without
     ``algorithm_version`` counts as version 1; a manifest without ``replicas``
     (written before the option existed) counts as one replica on every level,
-    which is what such a run computed. Differences in ``_WARN_KEYS``
-    (git hash, uncommitted changes, package version) only print a warning
-    prefixed with ``Warning:``; ``lammps_cmd`` and ``print_level`` are not
-    compared.
+    which is what such a run computed. A different git hash or package version
+    only prints a warning prefixed with ``Warning:``, and so do uncommitted
+    changes of the package source at the time of the restart, whatever the
+    manifest says. ``lammps_cmd`` (it may change between restarts, for example
+    ``mpirun`` to ``srun``) and ``print_level`` (it does not affect results) are
+    stored for the record and not compared.
 
     Parameters
     ----------
@@ -292,7 +344,16 @@ def check_manifest(stored: dict[str, Any], settings: dict[str, Any]) -> None:
     diffs = []
     for key in _STRICT_KEYS:
         old, new = stored.get(key), settings.get(key)
-        if old != new:
+        same = old == new
+        if (
+            not same
+            and key == "fs_corrections"
+            and old
+            and new
+            and len(old) == len(new)
+        ):
+            same = bool(np.allclose(old, new, rtol=1e-9, atol=0.0))
+        if not same:
             diffs.append(f"  {key}: manifest has {old!r}, now {new!r}")
     if diffs:
         hint = ""
@@ -358,6 +419,9 @@ def archive_config(workdir: Path, config: str | Path | None) -> None:
 def prepare_run(args: argparse.Namespace) -> tuple[Path, dict[str, Any], bool]:
     """Validate arguments, create the run directory and the manifest.
 
+    Several jobs may start at the same time: the first to write the manifest wins,
+    the others read it and continue as a restart with its seed and corrections.
+
     Parameters
     ----------
     args : argparse.Namespace
@@ -368,7 +432,8 @@ def prepare_run(args: argparse.Namespace) -> tuple[Path, dict[str, Any], bool]:
     workdir : Path
         Run directory.
     settings : dict
-        Settings of the run (with the seed of the manifest on a restart).
+        Settings of the run (with the seed and the finite-size corrections of the
+        manifest on a restart).
     restart : bool
         ``True`` if an existing manifest was found and matched.
 
@@ -392,23 +457,32 @@ def prepare_run(args: argparse.Namespace) -> tuple[Path, dict[str, Any], bool]:
             "overwrite. Use a new --workdir or -o."
         )
 
-    if manifest.exists():
-        with open(manifest, encoding="utf-8") as f:
-            stored = json.load(f)
-        # a restart without --seed continues with the seed of the first start
-        seed = args.seed if args.seed is not None else stored["seed"]
-        settings = build_settings(args, seed)
-        check_manifest(stored, settings)
-        archive_config(workdir, args.config)
-        return workdir, settings, True
+    for _ in range(2):
+        if manifest.exists():
+            with open(manifest, encoding="utf-8") as f:
+                stored = json.load(f)
+            # a restart without --seed continues with the seed of the first start
+            seed = args.seed if args.seed is not None else stored["seed"]
+            settings = build_settings(args, seed)
+            check_manifest(stored, settings)
+            # the stored C_l, not the recomputed ones, so that the replay of the
+            # chain uses exactly the numbers of the first start
+            settings["fs_corrections"] = stored["fs_corrections"]
+            archive_config(workdir, args.config)
+            return workdir, settings, True
 
-    # 128 random bits from the OS, as np.random.SeedSequence draws without a seed
-    seed = int(args.seed) if args.seed is not None else secrets.randbits(128)
-    settings = build_settings(args, seed)
-    workdir.mkdir(parents=True, exist_ok=True)
-    write_manifest(manifest, settings)
-    archive_config(workdir, args.config)
-    return workdir, settings, False
+        # 128 random bits from the OS, as np.random.SeedSequence draws without a seed
+        seed = int(args.seed) if args.seed is not None else secrets.randbits(128)
+        settings = build_settings(args, seed)
+        # created only now, so that invalid settings leave nothing on disk
+        workdir.mkdir(parents=True, exist_ok=True)
+        try:
+            write_manifest(manifest, settings)
+        except FileExistsError:
+            continue  # another job was faster: continue as a restart from its manifest
+        archive_config(workdir, args.config)
+        return workdir, settings, False
+    raise RuntimeError(f"Cannot create or read {manifest}.")  # pragma: no cover
 
 
 def _summary_path(workdir: Path, output: str) -> Path:
@@ -449,17 +523,26 @@ def _run_one_chain(
         ``chain``, ``estimator`` (list), ``n_hits``, ``n_computed``. The
         counters count cache entries, so every replica of an evaluation counts
         once.
+
+    Raises
+    ------
+    FileExistsError
+        If ``chain_{c:03d}.hdf5`` exists (results are never overwritten).
     """
     workdir = Path(workdir_str)
     config = config_from_settings(settings)
     cache_dir = workdir / "cache" / f"chain_{chain:03d}"
-    # each chain has its own cache so that processes never write to the same files;
-    # with one replica per level this is the plain cached forward model
+    # The sampler only sees `forward(N, theta) -> D`. Cache, replicas and the
+    # MD programs are behind this callable. Each chain has its own cache so that
+    # processes never write to the same files; with one replica per level this
+    # is the plain cached forward model.
     forward = ReplicatedForwardModel(
         lambda: make_inner_model(settings, cache_dir),
         cache_dir,
         dict(zip(config.molecules, config.replicas, strict=True)),
     )
+    # one independent random number stream per chain, fixed by (seed, chain):
+    # a restart replays the chain with the same random numbers
     rng = np.random.default_rng([settings["seed"], chain])
 
     if config.print_level == 1:
@@ -468,39 +551,23 @@ def _run_one_chain(
     result = run_chain(config, forward, rng, settings["seed"])
 
     final = workdir / f"chain_{chain:03d}.hdf5"
-    tmp = workdir / f".chain_{chain:03d}.{os.getpid()}.tmp.hdf5"
-    write_results(tmp, result, config, {**settings, "chain": chain})
+    # A random name cannot collide with the leftover of a dead process or with a
+    # process of another node that has the same id on a shared file system.
+    tmp = workdir / f".chain_{chain:03d}.{uuid.uuid4().hex}.tmp.hdf5"
     try:
+        write_results(tmp, result, config, {**settings, "chain": chain})
+        with open(tmp, "rb") as written:
+            os.fsync(written.fileno())  # the data are on disk before the file is linked
         # os.link fails if the final file exists: results are never overwritten
         os.link(tmp, final)
     finally:
-        tmp.unlink()
+        tmp.unlink(missing_ok=True)  # missing if the writer failed before creating it
     return {
         "chain": chain,
         "estimator": result.estimator.tolist(),
         "n_hits": forward.n_hits,
         "n_computed": forward.n_computed,
     }
-
-
-def _load_finished_chain(path: Path, chain: int) -> dict[str, Any]:
-    """Read the estimator of a chain finished in an earlier invocation.
-
-    Parameters
-    ----------
-    path : Path
-        ``chain_{c:03d}.hdf5``.
-    chain : int
-        Chain index.
-
-    Returns
-    -------
-    dict
-        Same keys as :func:`_run_one_chain`; evaluation counters are zero.
-    """
-    with h5py.File(path, "r") as f:
-        est = np.asarray(f["estimator"]).tolist()
-    return {"chain": chain, "estimator": est, "n_hits": 0, "n_computed": 0}
 
 
 def run_chains(
@@ -533,7 +600,7 @@ def run_chains(
         path = workdir / f"chain_{c:03d}.hdf5"
         if path.exists():
             print(f"Chain {c:03d}: finished in an earlier run, skipping.")
-            done[c] = _load_finished_chain(path, c)
+            done[c] = load_finished_chain(path, c)
         else:
             todo.append(c)
 
@@ -566,50 +633,6 @@ def run_chains(
             f"{r['n_computed']} computed."
         )
     return [done[c] for c in sorted(done)], failed
-
-
-def write_summary(
-    path: Path, results: Sequence[dict[str, Any]], settings: dict[str, Any]
-) -> np.ndarray:
-    """Write the combined summary file and return the combined estimator.
-
-    Parameters
-    ----------
-    path : Path
-        Summary file; must not exist.
-    results : Sequence[dict]
-        Chain results from :func:`run_chains`.
-    settings : dict
-        Manifest settings.
-
-    Returns
-    -------
-    np.ndarray
-        Combined estimator, the mean over chains.
-
-    Raises
-    ------
-    FileExistsError
-        If ``path`` exists.
-    """
-    if path.exists():
-        raise FileExistsError(f"Summary file {path} exists, refusing to overwrite.")
-    estimators = np.array([r["estimator"] for r in results])
-    combined = estimators.mean(axis=0)
-    # between-chain standard deviation needs at least two chains
-    spread = (
-        estimators.std(axis=0, ddof=1)
-        if len(estimators) > 1
-        else np.full(estimators.shape[1], np.nan)
-    )
-    with h5py.File(path, "x") as f:
-        f.create_dataset("estimators", data=estimators)
-        f.create_dataset("estimator", data=combined)
-        f.create_dataset("estimator_std_between_chains", data=spread)
-        f.attrs["settings"] = json.dumps(settings)
-        f.attrs["seed"] = str(settings["seed"])
-        f.attrs["chain_files"] = [f"chain_{r['chain']:03d}.hdf5" for r in results]
-    return combined
 
 
 def markov_chain_eval(args: argparse.Namespace) -> int:
@@ -684,9 +707,9 @@ def cpus_per_level(args: argparse.Namespace) -> list[tuple[int, int, int]]:
     Returns
     -------
     list[tuple[int, int, int]]
-        Per level (level 1 first) ``(N_k, M_k, calc_cpus(N_k))``: one forward
-        evaluation on level ``k`` runs ``M_k`` MD simulations at the same
-        time, each on ``calc_cpus(N_k)`` cores.
+        Per level (level 1 first) ``(N_l, R_l, calc_cpus(N_l))``: one forward
+        evaluation on level ``l`` runs ``R_l`` MD simulations (replicas) at the
+        same time, each on ``calc_cpus(N_l)`` cores.
 
     Raises
     ------
@@ -708,7 +731,7 @@ def required_cpus(args: argparse.Namespace) -> int:
 
     A chain evaluates one level at a time, and all replicas of that evaluation
     run concurrently. The peak of one chain is therefore the largest
-    ``M_k * calc_cpus(N_k)`` over the levels, and all chains may reach it at
+    ``R_l * calc_cpus(N_l)`` over the levels, and all chains may reach it at
     the same time.
 
     Parameters
@@ -719,7 +742,7 @@ def required_cpus(args: argparse.Namespace) -> int:
     Returns
     -------
     int
-        ``chains * max_k(M_k * calc_cpus(N_k))``. Without replicas this is
+        ``chains * max_l(R_l * calc_cpus(N_l))``. Without replicas this is
         ``chains * calc_cpus(N_1)`` with ``N_1`` the largest molecule number.
 
     Raises
@@ -744,6 +767,12 @@ def mfda_ncpu(args: argparse.Namespace) -> int:
     -------
     int
         Exit code ``0``.
+
+    Raises
+    ------
+    ValueError
+        If ``--molecules`` is missing or the number of replicas differs from
+        the number of levels.
     """
     # only the number goes to stdout so that it can be used in shell scripts
     print(required_cpus(args))
@@ -792,9 +821,7 @@ def mfda_smoke(args: argparse.Namespace) -> int:
     forward = ReplicatedForwardModel(
         lambda: make_inner_model(settings, cache_dir), cache_dir, {n: n_replicas}
     )
-    theta = np.array(
-        [constants.OPC3_EPSILON_OO, constants.OPC3_SIGMA_OO, constants.OPC3_CHARGE_O]
-    )
+    theta = PRIOR_MEANS.copy()
     start = time.perf_counter()
     d = forward(n, theta)
     wall = time.perf_counter() - start

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,7 +32,8 @@ from ..algo_input import model_groups
 from ..md.cache import CachedForwardModel
 from .sampling import Samples, read_samples
 
-#: The MD forward model returns D in 1e-9 m^2/s, paper I stores 1e-12 m^2/s.
+#: The MD forward model returns D in 1e-9 m^2/s, paper I stores 1e-12 m^2/s:
+#: multiply by ``D_SCALE`` when reading an evaluation.
 D_SCALE = 1000.0
 D_UNIT = "1e-12 m^2/s"
 COST_UNIT = "core-s"
@@ -90,11 +92,12 @@ def read_evaluation(
     """
     path = forward.entry_dir(n_molecules, theta, seeds) / "result.json"
     key = forward.make_key(n_molecules, theta, seeds)
-    d = CachedForwardModel._read_result(
+    d = CachedForwardModel.read_result(
         path, key, getattr(forward.model, "orthoboxy", None)
     )
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
+    # old results have no cost_complete: then a cost that is present counts as complete
     cost = data.get("cpu_time_s")
     complete = bool(data.get("cost_complete", cost is not None)) and cost is not None
     return Evaluation(d * D_SCALE, None if cost is None else float(cost), complete)
@@ -200,7 +203,13 @@ class Calibration:
 
     @property
     def n_evals(self) -> int:
-        """Return the number of calibration evaluations per model."""
+        """Return the number of calibration evaluations per model.
+
+        Returns
+        -------
+        int
+            Number of columns of ``D``.
+        """
         return int(self.D.shape[1])
 
 
@@ -574,7 +583,7 @@ def write_summary(
     """
     f.create_dataset("budget", data=np.array(budgets))
     f.create_dataset("mfmc_estimator", data=np.array([r.estimator for r in results]))
-    rmse = results[0].rmse_cost
+    rmse = results[0].rmse_cost  # the same basis for all budgets
     f.create_dataset("mfmc_error", data=np.array([r.errors[rmse] for r in results]))
     f.create_dataset("gamma", data=np.array([r.gammas[rmse] for r in results]))
     for basis in ("calibration", "performance"):
@@ -663,7 +672,7 @@ def _differences(a: h5py.Group, b: h5py.Group, where: str = "/") -> list[str]:
 def write_hdf5_once(path: Path, writer: Callable[[h5py.File], None]) -> bool:
     """Create an HDF5 file atomically; verify an identical existing one.
 
-    The file is written under a temporary name and hard-linked to ``path``
+    The file is written under a unique temporary name, flushed to disk and hard-linked to ``path``
     (``os.link`` fails if ``path`` exists), so a complete file appears at once and
     an existing file is never replaced. If another job created the file first, its
     content must equal ours; otherwise the run is inconsistent.
@@ -685,10 +694,14 @@ def write_hdf5_once(path: Path, writer: Callable[[h5py.File], None]) -> bool:
     RuntimeError
         If ``path`` exists with different content.
     """
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    with h5py.File(tmp, "x") as f:
-        writer(f)
+    # A random name cannot collide with the leftover of a dead process or with a job
+    # of another node that has the same process id on a shared file system.
+    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
     try:
+        with h5py.File(tmp, "x") as f:
+            writer(f)
+        with open(tmp, "rb") as written:
+            os.fsync(written.fileno())  # the data are on disk before the file is linked
         try:
             os.link(tmp, path)
             return True
@@ -703,7 +716,7 @@ def write_hdf5_once(path: Path, writer: Callable[[h5py.File], None]) -> bool:
                 ) from None
             return False
     finally:
-        tmp.unlink()  # only our own temporary file
+        tmp.unlink(missing_ok=True)  # only our own temporary file
 
 
 def write_json_once(path: Path, data: dict[str, Any]) -> bool:
@@ -726,12 +739,13 @@ def write_json_once(path: Path, data: dict[str, Any]) -> bool:
     RuntimeError
         If ``path`` exists with different content.
     """
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    with open(tmp, "x", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, sort_keys=True)
-        f.flush()
-        os.fsync(f.fileno())
+    # random name: see write_hdf5_once
+    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
     try:
+        with open(tmp, "x", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, sort_keys=True)
+            f.flush()
+            os.fsync(f.fileno())
         try:
             os.link(tmp, path)
             return True
@@ -744,4 +758,4 @@ def write_json_once(path: Path, data: dict[str, Any]) -> bool:
                 ) from None
             return False
     finally:
-        tmp.unlink()
+        tmp.unlink(missing_ok=True)

@@ -38,9 +38,10 @@ import numpy as np
 from .. import mfmc_core
 from ..__version__ import __version__
 from ..algo_mfda.run_manager import (
-    _git_dirty,
-    _git_hash,
+    MANIFEST_NAME,
     archive_config,
+    git_dirty,
+    git_hash,
     write_manifest,
 )
 from ..md.cache import CachedForwardModel
@@ -63,8 +64,6 @@ from .results import (
     write_summary,
 )
 from .sampling import Samples, draw_samples, read_samples
-
-MANIFEST_NAME = "manifest.json"
 
 #: Bump when a code change alters the results of a restart with identical settings.
 ALGORITHM_VERSION = 1
@@ -104,6 +103,11 @@ def _sha256(path: Path | None) -> str | None:
     -------
     str | None
         Hex digest.
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``path`` does not exist.
     """
     if path is None:
         return None
@@ -164,8 +168,8 @@ def build_settings(cfg: MFMCRunConfig, seed: int) -> dict[str, Any]:
         "claim_timeout": cfg.claim_timeout,
         "stop_after": cfg.stop_after,
         "version": __version__,
-        "git_hash": _git_hash(),
-        "git_dirty": _git_dirty(),
+        "git_hash": git_hash(),
+        "git_dirty": git_dirty(),
         # stored only; a change on restart prints a warning (like git_hash)
         "msdiff_cmd": cfg.msdiff_cmd,
         "msdiff_version": query_msdiff_version(cfg.msdiff_cmd),
@@ -190,6 +194,11 @@ def run_settings(settings: dict[str, Any]) -> dict[str, Any]:
 
 def check_manifest(stored: dict[str, Any], settings: dict[str, Any]) -> None:
     """Compare the stored manifest with the current settings.
+
+    A difference in one of the strict entries is an error, because the results of the
+    restart would no longer belong to the stored settings. A difference in the package
+    version, git hash or msdiff version, and uncommitted source changes, only print a
+    warning.
 
     Parameters
     ----------
@@ -400,7 +409,8 @@ def calibration_samples(cfg: MFMCRunConfig, seed: int) -> Samples:
     Raises
     ------
     ValueError
-        If the replay file has fewer samples than ``evals``.
+        If the replay file has fewer samples than ``evals`` or lacks the stored
+        samples.
     """
     if cfg.replay_from is not None:
         samples = read_samples(cfg.replay_from)
@@ -427,6 +437,14 @@ def run_calibration(
     -------
     Calibration | None
         The calibration, or None if evaluations are still computed by other jobs.
+
+    Raises
+    ------
+    RuntimeError
+        If an evaluation failed, or ``calibration.hdf5`` already exists with a content
+        that differs from the computed one.
+    ValueError
+        If no evaluation of a model has a complete cost.
     """
     if cfg.calibration_from is not None:
         print(f"Phase 1 skipped: calibration read from {cfg.calibration_from}.")
@@ -477,6 +495,11 @@ def select(cal: Calibration, cfg: MFMCRunConfig) -> tuple[tuple[int, ...], float
         Indices into the calibration models, ordered by decreasing ``rho**2``.
     v_star : float
         MSE of the selected set at a budget of one high-fidelity evaluation.
+
+    Raises
+    ------
+    RuntimeError
+        If ``selection.json`` exists with different content.
     """
     selected, v_star = mfmc_core.select_models(cal.std[0], cal.rho, cal.w)
     write_json_once(
@@ -603,16 +626,19 @@ def plan_budget(
 
     Raises
     ------
+    BudgetTooSmallError
+        If no allocation is feasible for the budget, also if a replayed performance
+        file is given for it and ``replay_use_oms_allocation`` is false.
     ValueError
-        If the budget is too small, or a replayed performance file disagrees with
-        the computed allocation without ``replay_use_oms_allocation``.
+        If a replayed performance file disagrees with the computed allocation without
+        ``replay_use_oms_allocation``, or the allocation inputs are inconsistent.
     """
     budget = cfg.budgets[index]
     idx = list(selected)
     computed: tuple[np.ndarray, float] | None
     try:
         computed = mfmc_core.allocate(cal.rho[idx], cal.w[idx], budget)
-    except ValueError as exc:
+    except mfmc_core.BudgetTooSmallError as exc:
         computed = None
         alloc_error = str(exc)
 
@@ -636,19 +662,30 @@ def plan_budget(
                 f"n_evals={o_m.tolist()}"
             )
             if not cfg.replay_use_oms_allocation:
-                raise ValueError(
+                message = (
                     f"Budget {budget:g}: the replayed performance file differs from the "
                     f"allocation computed from this calibration.\n  {shown}\n  "
                     f"{replayed}\nTo evaluate the samples of the file with its own models "
                     "and n_evals, set replay_use_oms_allocation = true "
                     "(--replay-use-oms-allocation)."
                 )
+                # no computed allocation: the budget is too small, which stop_after
+                # lists as NO ALLOCATION; a mismatch with a computed one stays an error
+                if computed is None:
+                    raise mfmc_core.BudgetTooSmallError(message)
+                raise ValueError(message)
             print(
                 f"Budget {budget:g}: using models and n_evals of {oms_path} instead of "
                 f"the computed allocation.\n  {shown}\n  {replayed}"
             )
             m_star = o_m
-            unspent = budget - float(np.sum(o_m * cal.w[list(o_sel)]))
+            cost = float(np.sum(o_m * cal.w[list(o_sel)]))
+            unspent = budget - cost
+            if unspent < 0:
+                print(
+                    f"Warning: budget {budget:g}: the replayed allocation costs "
+                    f"{cost:g}, more than the budget; unspent = {unspent:g}."
+                )
             selected, source = o_sel, "oms"
         return BudgetPlan(
             index,
@@ -661,7 +698,7 @@ def plan_budget(
         )
 
     if computed is None:
-        raise ValueError(f"Budget {budget:g}: {alloc_error}")
+        raise mfmc_core.BudgetTooSmallError(f"Budget {budget:g}: {alloc_error}")
     m_star, unspent = computed
     samples = draw_samples(
         int(m_star[-1]), cfg.params, np.random.default_rng([seed, 1, index])
@@ -745,6 +782,11 @@ def run_performance(
     -------
     bool
         True if the phase finished (all files written), False if waiting on others.
+
+    Raises
+    ------
+    RuntimeError
+        If an evaluation failed, or a result file exists with different content.
     """
     tasks = [
         Task(cal.molecules[i], plan.samples.theta(j), plan.samples.seed_pair(j))
@@ -837,6 +879,12 @@ def _print_results(
 def mfmc_run(args: argparse.Namespace) -> int:
     """Run (or continue) the MFMC forward workflow.
 
+    The steps are: build and validate the settings, create the run directory with its
+    manifest (or compare an existing manifest with the settings), run the calibration
+    (phase 1), select the models, plan the allocation of every budget, and run the
+    performance phase (phase 2). Each phase is skipped if its result files exist, so
+    the same call after an interruption continues the run (see the module docstring).
+
     Parameters
     ----------
     args : argparse.Namespace
@@ -852,9 +900,10 @@ def mfmc_run(args: argparse.Namespace) -> int:
     ------
     ValueError
         If the settings are invalid, differ from the manifest, or a budget is too
-        small.
+        small. With ``stop_after`` a too small budget is reported in the table instead.
     RuntimeError
-        If an evaluation failed.
+        If an evaluation failed, or an existing result file differs from the one
+        computed now.
     """
     cfg = build_config(args)
     workdir = cfg.workdir
@@ -890,11 +939,12 @@ def mfmc_run(args: argparse.Namespace) -> int:
     for b_index, budget in enumerate(cfg.budgets):
         try:
             plans.append(plan_budget(cfg, cal, selected, b_index, settings["seed"]))
-        except ValueError as exc:
+        except mfmc_core.BudgetTooSmallError as exc:
             if cfg.stop_after is None:
                 raise
             errors[budget] = str(exc)
-    # selection may change by "oms" allocations only per budget; the table shows the computed one
+    # A replayed performance file ("oms") may use other models for one budget; the
+    # table shows the selection computed from the calibration.
     print_calibration_table(cal, selected, v_star, plans, errors)
 
     if cfg.stop_after == "calibration":

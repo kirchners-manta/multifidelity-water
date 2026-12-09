@@ -17,8 +17,8 @@ from typing import Any
 
 import numpy as np
 
-from ..argparser import constants
-from ..md.forward_model import derive_seeds, evaluation_key
+from .. import constants
+from ..md.keys import derive_seeds, evaluation_key
 from ..md.protocol import MDProtocol, get_protocol
 from ..md.system import calc_cpus
 
@@ -78,6 +78,24 @@ class CorrelatedDummyForwardModel:
         incomplete_every: int = 0,
         require_cost: bool = True,
     ) -> None:
+        """Store the settings; the parameters are described in the class docstring.
+
+        Parameters
+        ----------
+        protocol : str | MDProtocol, optional
+            Protocol name or object; resolved with :func:`mfwater.md.protocol.get_protocol`.
+        orthoboxy : bool, optional
+            Only part of the cache key.
+        ncpu : Any, optional
+            Mapping ``N -> ranks`` (or ``None``); copied into a dictionary.
+        sleep : float, optional
+            Seconds to sleep per evaluation.
+        incomplete_every : int, optional
+            If positive, evaluations whose packmol seed is divisible by this number
+            report an incomplete cost.
+        require_cost : bool, optional
+            Accepted for interface compatibility; ignored.
+        """
         self.protocol = get_protocol(protocol)
         self.orthoboxy = orthoboxy
         self.ncpu = dict(ncpu) if ncpu else {}
@@ -139,12 +157,16 @@ class CorrelatedDummyForwardModel:
         Returns
         -------
         float
-            Diffusion coefficient in 1e-9 m^2/s.
+            Diffusion coefficient in 1e-9 m^2/s. The cost record of this evaluation
+            is stored in ``last_cost`` as a side effect.
         """
         if seeds is None:
             seeds = derive_seeds(evaluation_key(n_molecules, theta))
         if self.sleep:
             time.sleep(self.sleep)
+        # a(N) and b(N) grow with N, so the correlation with the largest system falls
+        # with N (see the module docstring); the noise width falls as 1/sqrt(N), as
+        # the noise of an MD average does, so small boxes are noisier.
         a = 1.5 + 0.1 * np.log2(n_molecules)
         b = 0.3 * n_molecules / (n_molecules + 16.0)
         sd = 0.5 / np.sqrt(n_molecules)
@@ -152,6 +174,7 @@ class CorrelatedDummyForwardModel:
         noise = np.random.default_rng([seeds[0], seeds[1], n_molecules]).normal(0.0, sd)
         n_mpi = self.n_mpi(n_molecules)
         cpu = self.cost(n_molecules, n_mpi)
+        # an incomplete evaluation reports a cost that is only a lower bound (half here)
         complete = not (self.incomplete_every and seeds[0] % self.incomplete_every == 0)
         self.last_cost = {
             "cpu_time_s": cpu if complete else 0.5 * cpu,

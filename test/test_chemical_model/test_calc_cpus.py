@@ -2,7 +2,7 @@
 
 import pytest
 
-from mfwater.algo_chemical_model.chemical_model import calc_cpus
+from mfwater.md.system import calc_cpus
 
 
 @pytest.mark.parametrize(

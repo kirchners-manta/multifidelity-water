@@ -33,6 +33,8 @@ def argv(
     return [
         "-a",
         "mfmc-run",
+        "--forward-model",
+        "dummy",
         "--workdir",
         str(workdir),
         "--molecules",
@@ -188,6 +190,64 @@ def test_stop_after_reports_too_small_budget(
     assert "NO ALLOCATION" in capsys.readouterr().out
     with pytest.raises(ValueError, match="Budget 0.5"):
         console_entry_point(argv(tmp_path / "run2", budgets=("0.5",)))
+
+
+def test_stop_after_does_not_hide_replay_mismatch(tmp_path: Path) -> None:
+    """Only a too small budget is reported as NO ALLOCATION, other errors propagate."""
+    oms6 = FIXTURES / "oms_1e6" / "m6_e10_c_lj_oms.hdf5"
+    with pytest.raises(ValueError, match="replayed performance file differs"):
+        console_entry_point(
+            paper_argv(
+                tmp_path / "run",
+                "--calibration-from",
+                str(CAL),
+                "--budgets",
+                "1e5",
+                "--replay-performance-from",
+                f"1e5={oms6}",
+                "--stop-after",
+                "calibration",
+            )
+        )
+
+
+def test_stop_after_lists_too_small_budget_with_replay_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A too small budget with a replayed file is NO ALLOCATION, not a crash."""
+    oms6 = FIXTURES / "oms_1e6" / "m6_e10_c_lj_oms.hdf5"
+    wd = tmp_path / "run"
+    assert (
+        console_entry_point(
+            paper_argv(
+                wd,
+                "--calibration-from",
+                str(CAL),
+                "--stop-after",
+                "calibration",
+                "--budgets",
+                "0.001",
+                "20",
+                "--replay-performance-from",
+                f"0.001={oms6}",
+            )
+        )
+        == 0
+    )
+    assert "NO ALLOCATION" in capsys.readouterr().out
+    # without stop_after the run stops, and the message names the replayed file
+    with pytest.raises(mfmc_core.BudgetTooSmallError, match="m6_e10_c_lj_oms.hdf5"):
+        console_entry_point(
+            paper_argv(
+                tmp_path / "run2",
+                "--calibration-from",
+                str(CAL),
+                "--budgets",
+                "0.001",
+                "--replay-performance-from",
+                f"0.001={oms6}",
+            )
+        )
 
 
 def test_restart_after_interruption(
@@ -425,6 +485,8 @@ def paper_argv(workdir: Path, *extra: str) -> list[str]:
     return [
         "-a",
         "mfmc-run",
+        "--forward-model",
+        "dummy",
         "--workdir",
         str(workdir),
         "--total-cpus",
@@ -539,3 +601,34 @@ def test_protocol_paper1_exact_and_msdiff_cmd_in_manifest(tmp_path: Path) -> Non
     assert manifest["msdiff_version"].startswith("unknown (")
     # another msdiff command is accepted on restart (stored only)
     assert console_entry_point(argv(wd, *base, "--msdiff-cmd", "/other/msdiff")) == 0
+
+
+@pytest.mark.parametrize(
+    ("budget", "oms_dir", "warns"),
+    [("1e5", "oms_1e6", True), ("1e6", "oms_1e5", False)],
+)
+def test_replayed_allocation_over_budget_warns(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    budget: str,
+    oms_dir: str,
+    warns: bool,
+) -> None:
+    """A replayed allocation that costs more than the budget gives a warning."""
+    oms = FIXTURES / oms_dir / "m6_e10_c_lj_oms.hdf5"
+    console_entry_point(
+        paper_argv(
+            tmp_path / "run",
+            "--calibration-from",
+            str(CAL),
+            "--budgets",
+            budget,
+            "--replay-performance-from",
+            f"{budget}={oms}",
+            "--replay-use-oms-allocation",
+        )
+    )
+    out = capsys.readouterr().out
+    assert ("the replayed allocation costs" in out) is warns
+    if warns:
+        assert "unspent = -" in out

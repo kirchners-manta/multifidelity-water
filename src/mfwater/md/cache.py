@@ -1,5 +1,12 @@
 """Persistent on-disk cache for forward model evaluations.
 
+Technical side. The cache is what makes a stochastic forward model usable by
+the sampler: every ``(N, theta)`` is computed once, and each later call returns
+the stored value (SI: the diffusion coefficient "is computed only once per
+chain and reused whenever it is needed again"). It also makes a restart cheap,
+because a chain that is replayed with the same seed finds its earlier
+evaluations here.
+
 Layout::
 
     <cache_dir>/N{n}/{key_hash}/result.json
@@ -10,7 +17,12 @@ result. Directories of MD attempts next to it (``attempt_k/``) are never touched
 
 The directory name is the hash of the evaluation key. For the ``mfda`` protocol
 without explicit seeds the key is the one of the first MFDA version, so existing
-caches stay valid; see :func:`mfwater.md.forward_model.evaluation_key`.
+caches stay valid; see :func:`mfwater.md.keys.evaluation_key`.
+
+Besides the forward-model interface, the cache reads optional attributes of the
+wrapped model if they exist (``protocol``, ``orthoboxy``, ``last_attempt_dir``,
+``last_attempt_dirs``, ``last_cost``, ``msdiff_cmd``, ``msdiff_version``) to
+build the key and to record how a value was computed.
 """
 
 from __future__ import annotations
@@ -25,10 +37,10 @@ from typing import Any
 
 import numpy as np
 
-from .forward_model import (
+from .forward_model import ForwardModel
+from .keys import (
     LEGACY_PROTOCOL,
     EvaluationKey,
-    ForwardModel,
     derive_seeds,
     evaluation_key,
     key_hash,
@@ -57,6 +69,10 @@ class CachedForwardModel:
     """
 
     def __init__(self, model: ForwardModel, cache_dir: str | Path) -> None:
+        """Create the cache directory and an empty memo.
+
+        Parameters are described in the class docstring.
+        """
         self.model = model
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
@@ -84,7 +100,7 @@ class CachedForwardModel:
         Returns
         -------
         tuple
-            Key from :func:`mfwater.md.forward_model.evaluation_key`. Models
+            Key from :func:`mfwater.md.keys.evaluation_key`. Models
             without ``protocol``/``orthoboxy`` attributes count as ``mfda`` with
             a cubic box.
         """
@@ -123,7 +139,13 @@ class CachedForwardModel:
         return self.cache_dir / f"N{key[0]}" / key_hash(key)
 
     def __len__(self) -> int:
-        """Return the number of results stored on disk."""
+        """Return the number of results stored on disk.
+
+        Returns
+        -------
+        int
+            Number of ``result.json`` files below the cache directory.
+        """
         return sum(1 for _ in self.cache_dir.glob("N*/*/result.json"))
 
     def __call__(
@@ -226,7 +248,7 @@ class CachedForwardModel:
         Raises
         ------
         ValueError
-            If the stored result is inconsistent (see :meth:`_read_result`).
+            If the stored result is inconsistent (see :meth:`read_result`).
         """
         if key in self._memo:
             self.n_hits += 1
@@ -234,18 +256,23 @@ class CachedForwardModel:
         result_file = self.cache_dir / f"N{key[0]}" / key_hash(key) / "result.json"
         if not result_file.exists():
             return None
-        d = self._read_result(result_file, key, getattr(self.model, "orthoboxy", None))
+        d = self.read_result(result_file, key, getattr(self.model, "orthoboxy", None))
         self._memo[key] = d
         self.n_hits += 1
         return d
 
     @staticmethod
-    def _read_result(
+    def read_result(
         path: Path,
         key: EvaluationKey,
         orthoboxy: bool | None = None,
     ) -> float:
         """Read and validate a stored result.
+
+        The cache uses this function for every value it returns from disk.
+        ``mfmc-run`` calls it as well when it reads stored evaluations
+        (``algo_mfmc_run.results.read_evaluation``), so that the same checks
+        apply to both.
 
         Parameters
         ----------
@@ -255,8 +282,9 @@ class CachedForwardModel:
             Expected evaluation key.
         orthoboxy : bool | None, optional
             Box-shape flag of the wrapped model (``None`` if it has none). The
-            key does not contain the box shape, so a differing stored flag means
-            the cache directory is mixed between cubic and OrthoBoXY runs.
+            legacy key does not contain the box shape, so a differing stored
+            flag means the cache directory is mixed between cubic and OrthoBoXY
+            runs.
 
         Returns
         -------
@@ -307,6 +335,10 @@ class CachedForwardModel:
         wall_time: float,
     ) -> None:
         """Write ``result.json`` atomically.
+
+        Besides ``D`` the file records the key, the seeds, the wall time and,
+        if the wrapped model provides them, the protocol, the box shape, the
+        cost, the msdiff version and the attempt directories.
 
         Parameters
         ----------

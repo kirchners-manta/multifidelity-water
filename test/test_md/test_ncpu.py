@@ -11,7 +11,7 @@ import pytest
 
 from mfwater.md import pipeline
 from mfwater.md.cache import CachedForwardModel
-from mfwater.md.forward_model import evaluation_key, key_hash
+from mfwater.md.keys import evaluation_key, key_hash
 from mfwater.md.pipeline import MDForwardModel
 from mfwater.md.system import calc_cpus
 

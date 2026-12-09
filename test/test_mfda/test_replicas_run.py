@@ -16,20 +16,20 @@ import numpy as np
 import pytest
 
 from mfwater.algo_mfda import run_manager
-from mfwater.algo_mfda.markov_chain import build_config, run_chain
+from mfwater.algo_mfda.arguments import build_config
+from mfwater.algo_mfda.engine import run_chain
 from mfwater.algo_mfda.run_manager import markov_chain_eval
 from mfwater.argparser import parse_args, parser
-from mfwater.md.forward_model import (
-    DummyForwardModel,
-    evaluation_key,
-    replica_seeds,
-)
+from mfwater.md.dummy import DummyForwardModel
+from mfwater.md.keys import evaluation_key, replica_seeds
 
 from . import fake_md_tool
 
 BASE = [
     "-a",
     "markov-chain",
+    "--forward-model",
+    "dummy",
     "--molecules",
     "64",
     "32",
@@ -96,6 +96,7 @@ def test_replicas_option_and_toml(tmp_path: Path) -> None:
     assert build_config(make_args(tmp_path, *REPLICA_OPTION)).replicas == (3, 1, 2)
     cfg = tmp_path / "run.toml"
     cfg.write_text(
+        'forward-model = "dummy"\n'
         "molecules = [64, 32]\nlikelihood-widths = [0.0, 0.05]\n"
         'fs-correction = "none"\nreplicas = [4, 1]\n'
     )
@@ -175,7 +176,16 @@ def test_manifest_without_replicas_counts_as_one_replica(tmp_path: Path) -> None
 def test_smoke_runs_the_replicas(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    argv = ["-a", "mfda-smoke", "--molecules", "32", "--workdir", str(tmp_path)]
+    argv = [
+        "-a",
+        "mfda-smoke",
+        "--forward-model",
+        "dummy",
+        "--molecules",
+        "32",
+        "--workdir",
+        str(tmp_path),
+    ]
     args = parser().parse_args([*argv, "--replicas", "3"])
     assert run_manager.mfda_smoke(args) == 0
     out = capsys.readouterr().out
@@ -203,7 +213,16 @@ def test_smoke_output_without_replicas_is_unchanged(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     args = parser().parse_args(
-        ["-a", "mfda-smoke", "--molecules", "32", "--workdir", str(tmp_path)]
+        [
+            "-a",
+            "mfda-smoke",
+            "--forward-model",
+            "dummy",
+            "--molecules",
+            "32",
+            "--workdir",
+            str(tmp_path),
+        ]
     )
     for source in ("computed", "cache"):
         run_manager.mfda_smoke(args)

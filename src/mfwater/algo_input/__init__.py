@@ -2,7 +2,9 @@
 Algorithm: Generate Input
 =========================
 
-This module contains functionality for generating input files (.hdf5) for the MF-Water program.
+This package contains the generation (``build``) and validation of the HDF5 input files
+of the legacy paper-I algorithms and the helpers that read their model groups in a
+defined order.
 """
 
 from .default_input import build_default_input, check_input_file

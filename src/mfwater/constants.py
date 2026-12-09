@@ -1,4 +1,9 @@
-"""Project-wide constants for MFWater."""
+"""Physical constants and reference data of MFWater.
+
+Natural constants, the OPC3 water model parameters, the widths of the parameter noise of
+the multifidelity setup, the OrthoBoXY box ratio and the experimental reference values
+of the diffusion coefficient. Units are given in the comment of each constant.
+"""
 
 from __future__ import annotations
 
@@ -7,8 +12,8 @@ from typing import Final
 import numpy as np
 
 # natural constants
-KJ2KCAL: Final[float] = 0.239006  # convert kJ to kcal
-NA: Final[float] = 6.022e23  # atoms/mol
+KJ2KCAL: Final[float] = 0.239006  # kcal per kJ (1 / 4.184, rounded)
+NA: Final[float] = 6.022e23  # Avogadro constant in 1/mol (rounded)
 K_B: Final[float] = 1.380649e-23  # Boltzmann constant in J/K (exact, SI 2019)
 YEH_HUMMER_XI: Final[float] = (
     2.837297  # xi of a cubic periodic box (Yeh and Hummer 2004)
@@ -21,7 +26,8 @@ OPC3_CHARGE_O: Final[float] = -0.895200  # in e
 OPC3_SIGMA_OO: Final[float] = 3.17427  # in Angstrom
 OPC3_EPSILON_OO: Final[float] = 0.68369 * KJ2KCAL  # in kcal/mol
 
-# Multifidelity settings
+# Multifidelity settings: relative widths (standard deviation / mean) of the Gaussian
+# noise on the parameters, see sampl_lj_params and sampl_partial_charges
 NOISE_LJPARAMS: Final[float] = (
     1 / 300
 )  # factor with which the mean value of the corresponding Gaussian to model the noise in LJ parameters is multiplied. 1/300 means that 99.7% of the samples are within +-1.0% of the values of the standard LJ parameters

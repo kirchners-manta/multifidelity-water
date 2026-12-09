@@ -66,6 +66,9 @@ seed          = 1
 ```
 **Note:** Options in the configuration file override options given on the command line (and the defaults). Values are checked like on the command line, and unknown keys are rejected. A `false` flag does not switch off a flag given on the command line.
 The file overrides the command line on purpose: it is the record of what was run (a copy is stored in the `--workdir` of `markov-chain`).
+The algorithm is the one exception, because a silent override could start a long run instead of the command you meant. If `-a` and the key `algorithm` name different algorithms, the program stops with an error before anything runs. The same algorithm in both places is fine, and so is either place alone.
+The options `--forward-model` and `--workdir` have no fixed default for all commands. `--forward-model` has none, and the commands that use it (`markov-chain`, `mfmc-run`, `mfda-smoke`) or prepare such a run (`mfda-jobscript`, `mfmc-jobscript`) stop with an error if it is missing; the other commands, including `mfda-ncpu`, work without it. The default of `--workdir` depends on the command: `./mfda_run` for `markov-chain` and its helpers, and the current directory `.` for `mfmc-run` and `mfmc-jobscript`. The manifest of a run stores the resolved values.
+A helper command may be combined with the TOML file of the run it belongs to, and then the helper runs: `mfda-jobscript` and `mfda-ncpu` with a file that names `markov-chain`, and `mfmc-jobscript` with a file that names `mfmc-run`. `mfda-smoke` is not a helper in this sense, because it writes into the `smoke` directory inside the `--workdir` of the run.
 
 The program operates on HDF5 files containing information on the models, which can for example be inspected using the `h5dump` command, e.g., like:
 ```bash
@@ -374,6 +377,7 @@ The `mfmc` algorithm can be executed several times on the same input file, but i
 ### markov-chain
 Multifidelity delayed acceptance MCMC (MFDA, after [Lykkegaard et al.](https://arxiv.org/abs/2202.03876)) for the parameters `(epsilon_OO, sigma_OO, q_O)` of OPC3.
 Level 1 is the finest (largest `N`), the last level the coarsest.
+Which module implements which part of the algorithm is described in [Code structure of markov-chain](#code-structure-of-markov-chain).
 ```bash
 mfwater -a markov-chain --forward-model md --workdir ./mfda_run --chains 4 \
     --molecules 1000 500 100 --mcchainlength 1000 --mcsubchainlength 10 \
@@ -381,8 +385,8 @@ mfwater -a markov-chain --forward-model md --workdir ./mfda_run --chains 4 \
     --likelihood-widths <t_1> <t_2> <t_3> --fs-correction yeh-hummer
 ```
 Arguments (defaults in brackets):
-- `--forward-model {dummy,md}` [`dummy`]: cheap stand-in or the MD pipeline (fftool, packmol, LAMMPS, TRAVIS, msdiff).
-- `--workdir` [`./mfda_run`]: run directory, see below.
+- `--forward-model {dummy,md}` (required, no default): the MD pipeline (fftool, packmol, LAMMPS, TRAVIS, msdiff) or `dummy`, a cheap stand-in for tests that returns numbers that look like results. There is no default, because a forgotten option would silently run the stand-in. Without the option (on the command line or as `forward-model` in the TOML file) the program stops with an error before anything is written. The same holds for `mfmc-run` and `mfda-smoke`, which run a forward model, and for `mfda-jobscript` and `mfmc-jobscript`, which check the settings of such a run before they write the job script.
+- `--workdir` [`./mfda_run`]: run directory, see below. `mfmc-run` and `mfmc-jobscript` use the current directory `.` if the option is omitted.
 - `--chains` [1]: independent chains, run concurrently as separate processes. Chain `c` uses `np.random.default_rng([seed, c])` and its own cache.
 - `--molecules`: molecules per level (strictly descending); the number of levels is `len(--molecules)`. `--models` is ignored by `markov-chain`.
 - `--mcchainlength` [1000]: steps `M_1` on the finest level that are kept. `--mcburnin` [100]: burn-in steps `B`, run in addition (`B + M_1` fine steps in total); everything produced on all levels during the first `B` steps is discarded, so the finest level keeps exactly `M_1` samples. `B = 0` is allowed but prints a warning.
@@ -408,7 +412,8 @@ Replicas therefore multiply the core-hours spent on level `k` by `M_k`, whereas 
 A chain evaluates one level at a time, so the number of cores a run needs at its peak is `chains * max_k(M_k * calc_cpus(N_k))`.
 For example, `--molecules 1024 128 32 --replicas 4 1 1 --chains 3` needs `3 * max(4 * 8, 1 * 2, 1 * 1) = 96` cores, which is exactly one node of Marvin (96 cores).
 `mfda-ncpu` prints this number. A run that needs more cores than one node has is spread over several nodes by `mfda-jobscript`, see **Cluster job**.
-On one node, each replica starts its own `mpirun` in the allocation, as each chain does; this has not been tested on Marvin.
+On one node, each replica starts its own `mpirun` in the allocation, as each chain does.
+This was tested on Marvin in Slurm job 29557607 (2026-12-08, code version a96b9d0, cubic boxes): 3 chains with 3 replicas each, for `N` = 128 with 2 ranks and `N` = 32 with 1 rank per MD run, started `mpirun --bind-to none` concurrently in one allocation of 18 tasks. All runs ended with exit code 0, and their wall times were those of single runs (23 to 29 min for `N` = 128, 9 to 11 min for `N` = 32). The diffusion coefficients of 30 runs were identical to those of the same runs started through `srun` in the multi-node test of 2026-12-07 (jobs 29544309 and 29544310, 2 nodes each). Runs with 8 ranks and replicas have not been tested with concurrent `mpirun`.
 
 Every replica is an ordinary cache entry with its own directory, its own `result.json` (`D`, seeds, wall time and CPU time of this replica) and its own MD attempts. The mean is not stored; it is formed from the entries whenever the chain asks for the value.
 Replica 0 is the evaluation of a run without replicas, with the same directory name and the same seeds. Replica `r >= 1` uses seeds derived from the SHA-256 hash of the evaluation key and `r`; its directory name is the hash of the key extended by these seeds.
@@ -451,6 +456,7 @@ With `--replicas M` (one value) the evaluation consists of `M` concurrent replic
 mfwater -a mfda-jobscript --cluster marvin -c run.toml [--jobscript run.sh]
 ```
 The settings are validated (as in `markov-chain`), `--ntasks = chains * max_k(M_k * calc_cpus(N_k))` (see **Replicas**; without replicas this is `chains * calc_cpus(N_1)`) is compared with `cores_per_node`, and the script calls `mfwater -a markov-chain -c <absolute path of run.toml>`.
+The `run.toml` must contain `forward-model` (and normally `workdir`), because the job script runs `markov-chain` with it; `mfda-jobscript` stops with an error if `forward-model` is missing, so that the job does not fail only after it has waited in the queue. The `run.toml` may contain `algorithm = "markov-chain"`, because `mfda-jobscript` is a helper of that run; with another algorithm in the file the command stops with an error. The call in the script works with and without that key. Before it writes the script, the command parses the command line that the script runs (`-a <run algorithm> -c run.toml`, plus `--lammps-cmd`) and stops with an error if the parser rejects it. Run options on the command line of the helper that are not in `run.toml` would not reach the job, so the command refuses them and asks you to put them into `run.toml`.
 `--lammps-cmd` is taken from the cluster profile unless `run.toml` sets `lammps_cmd` (the run TOML wins). The job name is the basename of `--workdir`.
 The default output is `run-mfda-<cluster>.sh` in the current directory; an existing file is never overwritten. Restart = resubmit the script.
 `mfwater -a mfda-ncpu --molecules 1000 500 100 --chains 4 [--replicas ...]` prints the number of tasks only.
@@ -474,7 +480,99 @@ TRAVIS and msdiff are serial programs. Each chain, and each replica of a chain, 
 msdiff is called as in paper I, so that MFDA values are comparable to paper-I data: `msdiff -f msd_H2O_#2.csv --from-travis --hummer 298.15 0.89e-3 0.0` (cubic) or `msdiff -f msd_H2O_#2_XY.csv --from-travis --hummer 298.15 0.89e-3 0.0 --orthoboxy msd_H2O_#2_Z.csv` (OrthoBoXY); the box lengths are read from `travis.log`.
 The returned D is the `D_0` column (Hummer term K not added), converted from 1e-12 to 1e-9 m^2/s.
 The cache stores the box shape and refuses to mix cubic and OrthoBoXY results; use a separate `--workdir` per box shape.
-Several chains start `mpirun` concurrently in one allocation; use `--bind-to none` (default of the script) or `srun --exact -n {ncpu} lmp -i {input}` via `--lammps-cmd`. This is untested on Marvin.
+Several chains start `mpirun` concurrently in one allocation; use `--bind-to none` (default of the script) or `srun --exact -n {ncpu} lmp -i {input}` via `--lammps-cmd`. Concurrent `mpirun --bind-to none` was tested on Marvin with cubic boxes for runs with 1 and 2 ranks (job 29557607, see **Replicas**). Runs started through `srun` were tested in the multi-node jobs 29544309 and 29544310 (2026-12-07, 2 nodes each, cubic boxes, see **Runs on several nodes**), which also covered `N` = 1024 with 8 ranks; 8-rank runs with replicas through concurrent `mpirun` are untested.
+
+#### Code structure of markov-chain
+
+This section is written for a reader who wants to compare the sampling algorithm with the pseudocode in the Supporting Information (SI) of paper II (see [Reference](#reference)), without reading the code that handles files, restarts and cluster jobs.
+It uses the letters of the SI: the level is called `i` in the sampler and `l` in the likelihood and the other problem data, and `k` is the position of the proposal in a subchain; the quantities that the option descriptions above call `t_k`, `C_k` and `M_k` (the number of replicas of `--replicas`) are `t_l`, `C_l` and `R_l` in the SI and in this section.
+The letter `M` denotes only chain lengths here, as in the SI: `M_1` is the number of kept steps on the finest level, and `M~_l` is the subchain length of level `l`.
+
+For this comparison the code is divided into three parts.
+The *engine* is the sampler of the multifidelity delayed-acceptance MCMC: the chain on every level, the acceptance probabilities, the likelihood, the prior, the proposal kernel and the estimator of one chain.
+The *problem data* are the numbers that define the calibration and enter the sampler as settings: the reference values, the prior and the finite-size corrections.
+The *technical part* is everything around them: it reads the command line, writes the files, restarts an interrupted run, runs several chains at the same time, and runs and stores the molecular dynamics (MD) simulations.
+
+**The engine and its interface.** The engine is the module `src/mfwater/algo_mfda/engine.py`, together with the interface of the forward model in `src/mfwater/md/forward_model.py`.
+The import statements of `engine.py` name only the Python standard library, numpy, the reference values and this interface, and the module reads and writes no files.
+Importing it nevertheless loads the whole package, including h5py and the command-line code, because Python first runs the `__init__.py` files of `mfwater` and `mfwater.algo_mfda`.
+The engine and the technical part meet in one function call, `run_chain(config, forward, rng, seed)`.
+The technical part builds the first three arguments. The fourth, the seed of the run, is not used by the sampler and is only stored in the result.
+- `config` is an `MFDAConfig` object with the settings of the sampler: the molecule numbers `N_1 > ... > N_eta` of the levels, the subchain lengths, the chain length `M_1` and the burn-in `B`, the prior mean and widths, the calibrated components, the likelihood widths `t_l` and the finite-size corrections `C_l`. It also carries two settings that enter no formula, `print_level` and `replicas` (the numbers of replicas `R_l`).
+- `forward` is the forward model, a function `forward(N, vartheta)` that returns the diffusion coefficient `D_N(vartheta)` in 1e-9 m^2/s for a sample or a proposal `vartheta`. The engine calls it whenever it needs a value, also for a pair `(N, vartheta)` it has asked for before, and it relies on the function returning the same value for the same arguments. This is the rule of the SI that a diffusion coefficient is computed only once per chain and then reused.
+- `rng` is the random number generator of the chain. All random numbers of the sampler come from it, and the forward model does not use it.
+
+`run_chain` returns the samples `X` and the proposals `X'` of all levels after the burn-in, together with the estimator of the chain.
+
+Four things in `engine.py` are not mathematics.
+First, the error messages of `MFDAConfig` name command-line options, because the class also checks the values given by the user.
+Second, `multifidelity_markov_chain` and `chemical_mh` print one line at the start and at the end of every chain if `print_level` is 1.
+Third, the field `replicas` is checked in `MFDAConfig` but enters no formula; the average over the replicas is formed by the forward model.
+Fourth, `run_chain` copies the seed into its result without using it.
+
+**Table 1.** Where the five algorithms of the SI are implemented. The functions of the first four algorithms are in `src/mfwater/algo_mfda/engine.py`.
+
+| SI algorithm | Code |
+|---|---|
+| `MarkovChain` | `run_chain`; its last step, the estimator, is `mfda_estimator` |
+| `MultifidelityMCMC` | `multifidelity_markov_chain` (the loop) and `mfda_step` (one pass through the loop body) |
+| `ChemicalMH` | `chemical_mh` |
+| `AcceptanceProb` | `acceptance_probability` |
+| `ForwardModelEval` | for the engine the argument `forward` (interface `ForwardModel` in `src/mfwater/md/forward_model.py`); one pass through the loop over the replicas, that is, one simulation, is `MDForwardModel.__call__` in `src/mfwater/md/pipeline.py`, and the mean over the `R_l` replicas is `ReplicatedForwardModel.__call__` in `src/mfwater/md/replicas.py` |
+
+The problem data of the SI are found as follows.
+The proposal kernel `Q` is `proposal_kernel`, the prior `pi_prior` is `log_prior` and the likelihood `L_l` is `log_likelihood`, all three in `engine.py`.
+The reference values, the prior mean and the prior widths are the constants of `src/mfwater/algo_mfda/problem.py`, and the finite-size corrections `C_l` are computed in `src/mfwater/algo_mfda/finite_size.py`.
+
+One piece of mathematics is neither in the engine nor in the SI pseudocode.
+The estimator of a run with several chains is the mean of the estimators of the chains, and it is reported with the standard deviation between the chains (`ddof=1`).
+Both are computed in `write_summary` in `src/mfwater/algo_mfda/result_files.py`, and once more for the printed output in `markov_chain_eval` in `src/mfwater/algo_mfda/run_manager.py`.
+
+The stored rows need care when they are interpreted.
+The row of level 1 is a Markov chain that targets the posterior of level 1.
+The row of a level `i >= 2` consists of subchains, each of which restarts from the current sample of level `i - 1`, so in general it is not a sample of the posterior of level `i`.
+For the same reason the single entries of `contributions` in `chain_{c:03d}.hdf5` are not corrections between the posteriors of two levels; only their sum, the estimator, has a meaning.
+
+The code deviates from the pseudocode in two places, neither of which changes the distribution of the samples.
+First, `run_chain` performs the `B + M_1` steps on level 1 in its own loop over `mfda_step` instead of calling `MultifidelityMCMC` for level 1, because it has to record the lengths of `X` and `X'` after step `B` in order to discard the burn-in. The SI names this loop in its paragraph on the implementation.
+Second, likelihood, prior and acceptance ratios are computed as logarithms.
+
+**What happens in a run.** The steps from the command line to the result files are the following.
+1. `mfwater -a markov-chain ...` is dispatched by `src/mfwater/cli/entrypoint.py` to `markov_chain_eval` in `src/mfwater/algo_mfda/run_manager.py`.
+2. `prepare_run` checks the arguments by building the configuration once (`build_config` in `arguments.py`), and it refuses the run if the summary file already exists, because such a run is complete. For a new run it creates the run directory and writes `manifest.json`, the record of the settings of the run, including the seed and the resolved corrections `C_l`. If the run directory already contains a manifest, the run is a restart: the settings that determine the results are compared with the manifest, and the run aborts if one of them differs. As described under **Restart** above, `--lammps-cmd` and the print level are stored but not compared, `-o` is not stored, and a different git hash or package version, or uncommitted changes of the source, only print a warning. In both cases a copy of the run TOML given with `-c` is kept in the run directory (`archive_config`).
+3. `run_chains` skips every chain whose result file exists and runs the other chains at the same time, each in its own process. If only one chain is left to run, it runs in the calling process.
+4. For each chain, `_run_one_chain` builds the three objects of the interface. The configuration is built (`make_config`) from the settings that were compared with the manifest. The generator of chain `c` is `np.random.default_rng([seed, c])`. The forward model consists of three layers: `MDForwardModel` (or `DummyForwardModel`) computes one value, `CachedForwardModel` stores every value below `cache/chain_{c:03d}/` and returns the stored value on a repeated call, and `ReplicatedForwardModel` returns the mean over the replicas.
+5. `run_chain` runs the sampler.
+6. `write_results` writes the samples, the proposals and the estimator of the chain to `chain_{c:03d}.hdf5`.
+7. When all chains have ended, `write_summary` writes the summary file with the estimators of all chains, their mean and their standard deviation.
+
+Two properties of the technical part explain why the engine contains no code for restarts and none for the seeds of the simulations.
+First, a restart needs no stored state of the sampler. The chain is run again from its first step with the same seed, so it draws the same random numbers, and every forward evaluation it asks for is found in the cache until the chain reaches the point where the earlier run stopped.
+Second, an MD simulation is itself stochastic, because packmol and LAMMPS need seeds for the initial positions and velocities. These seeds are derived from a hash of `N`, `vartheta` and the number of the replica in `src/mfwater/md/keys.py` and not from `rng`, so the random numbers of the sampler do not depend on which simulations were run.
+
+**Table 2.** Modules of a `markov-chain` run, with the part they belong to. Paths are relative to `src/mfwater/`.
+
+| Module | Part | Content |
+|---|---|---|
+| `algo_mfda/engine.py` | engine | sampler (`MarkovChain`, `MultifidelityMCMC`, `ChemicalMH`, `AcceptanceProb`), likelihood, prior, proposal kernel, estimator of one chain, `MFDAConfig` |
+| `md/forward_model.py` | engine | interface `ForwardModel` of the forward model, without implementation |
+| `algo_mfda/problem.py` | problem data | reference values, prior mean and widths, parameter subsets of `--params`; the numbers are defined in `constants.py` |
+| `algo_mfda/finite_size.py` | problem data | finite-size corrections `C_l` (Yeh and Hummer); the module takes the temperature (298.15 K) and the viscosity (0.89e-3 Pa s) from the msdiff arguments in `md/pipeline.py` and the box length from `md/system.py`, and it resolves the name given with `--fs-correction` |
+| `algo_mfda/arguments.py` | technical | command-line arguments to `MFDAConfig` |
+| `algo_mfda/run_manager.py` | technical | run directory, manifest, restart check, running the chains at the same time, `mfda-ncpu`, `mfda-smoke` |
+| `algo_mfda/result_files.py` | technical | HDF5 file of a chain and summary file, with the mean and the standard deviation of the chain estimators |
+| `algo_mfda/jobscript.py` | technical | job script for a cluster (`mfda-jobscript`) |
+| `md/pipeline.py` | technical | `MDForwardModel`: fftool, packmol, LAMMPS, TRAVIS, msdiff; restart of an interrupted simulation |
+| `md/protocol.py`, `md/system.py`, `md/lammps_log.py` | technical | run lengths and analysis settings; box size and number of CPUs; cost of a simulation |
+| `md/keys.py` | technical | key, hash (directory name) and seeds of an evaluation |
+| `md/cache.py` | technical | `CachedForwardModel`: results on disk |
+| `md/replicas.py` | technical | `ReplicatedForwardModel`: mean over concurrent replicas |
+| `md/dummy.py` | technical | `DummyForwardModel`: stand-in without simulation |
+| `md/pool.py` | technical | pool of evaluations for `mfmc-run`; not used by `markov-chain` |
+
+The two modules of the problem data contain mathematics that enters the sampler as numbers. They are not counted as engine because they depend on other parts of the package, as the table states.
+
+Module paths changed when the code was divided in this way. First, `mfwater.algo_mfda.multifidelity_mcmc` is now `mfwater.algo_mfda.engine`. Second, the content of `mfwater.algo_mfda.markov_chain` is now in `engine` (`ChainResult`, `run_chain`), `arguments` (the functions that build the configuration) and `result_files` (`write_results`). Third, the keys, hashes, seeds and the dummy model moved from `mfwater.md.forward_model` to `mfwater.md.keys` and `mfwater.md.dummy`. Fourth, the modules `cache`, `forward_model` and `md_pipeline` of `mfwater.algo_mfda` were removed. They contained no code of their own and only made names of `mfwater.md` available under their old paths. `CachedForwardModel` is now imported from `mfwater.md.cache`, the interface `ForwardModel` from `mfwater.md.forward_model`, and `MDForwardModel` with the other functions of the MD pipeline from `mfwater.md.pipeline`.
 
 ### mfmc-run
 The whole paper-I forward workflow in one resumable command (`mfwater -a mfmc-run -c run.toml`), meant for SLURM jobs that are simply resubmitted to continue, like `markov-chain`.
@@ -486,8 +584,9 @@ Workflow:
 
 All MD runs of a phase go through one evaluation pool: concurrent processes on `total_cpus` cores, largest system first, never more ranks than `total_cpus`.
 
-Settings (TOML keys = long option names; the TOML file overrides the command line; defaults in brackets):
-- `molecules` (strictly descending), `evals` (calibration evaluations per model, >= 2), `budgets` (core-seconds, the unit of the cost `w`), `params` [`lj`] (`lj`, `q`, `lj-q`; paper I never perturbs both), `orthoboxy`, `protocol` [`paper1`] (`paper1`, `paper1-exact` or `mfda`, see below), `seed` [random, printed and stored], `forward_model` [`dummy`] (`md` for real runs; the dummy is a cheap correlated stand-in for tests), `lammps_cmd`, `msdiff_cmd` [`msdiff`], `rmse_cost` [`calibration`].
+Settings (TOML keys = long option names; the TOML file overrides the command line, except that `-a` must not contradict `algorithm`; defaults in brackets):
+- `forward_model` (required, no default; `md` for real runs, `dummy` is a cheap correlated stand-in for tests whose numbers only look like results) and `workdir` [`.`, the current directory; different from `markov-chain`, whose default is `./mfda_run`]. A missing `forward_model` is an error before anything is written.
+- `molecules` (strictly descending), `evals` (calibration evaluations per model, >= 2), `budgets` (core-seconds, the unit of the cost `w`), `params` [`lj`] (`lj`, `q`, `lj-q`; paper I never perturbs both), `orthoboxy`, `protocol` [`paper1`] (`paper1`, `paper1-exact` or `mfda`, see below), `seed` [random, printed and stored], `lammps_cmd`, `msdiff_cmd` [`msdiff`], `rmse_cost` [`calibration`].
 - `total_cpus` [`$SLURM_NTASKS`, else the ranks of the largest system]: cores the pool may use. `ncpu_override`: table `N = ranks` replacing `calc_cpus`, e.g. `{1024 = 6, 512 = 4}` (on the command line `--ncpu-override 1024=6 512=4`). Neither is compared on restart; the ranks are not part of the cache key.
 - `stop_after = "calibration"`: stop after selection and print the table (models, rho, sigma, w, number of excluded costs, selected set, gamma, `m*` and expected RMSE per budget; a budget that is too small is listed as `NO ALLOCATION` instead of raising). Not compared on restart: remove it to continue.
 - `calibration_from`: paper-I-format calibration file that replaces phase 1 (sigma, rho and `w` from its attributes). `molecules` and `evals` may then be omitted.
@@ -530,7 +629,7 @@ HDF5 schema (names as in paper I; sort models by the attribute `n_molecules`, ne
 ```
 mfwater -a mfmc-jobscript --cluster marvin -c run.toml [--jobscript run.sh]
 ```
-`--ntasks = total_cpus` (required in `run.toml`, must fit on one node), the script calls `mfwater -a mfmc-run -c <absolute path of run.toml>` (the cluster profile is shared with `mfda-jobscript`). The default output is `run-mfmc-<cluster>.sh`; an existing file is never overwritten.
+`--ntasks = total_cpus` (required in `run.toml`, as is `forward_model`; must fit on one node), the script calls `mfwater -a mfmc-run -c <absolute path of run.toml>` (the cluster profile is shared with `mfda-jobscript`). The `run.toml` may contain `algorithm = "mfmc-run"`; with another algorithm in the file the command stops with an error. The call in the script works with and without that key. Before it writes the script, the command parses the command line that the script runs (`-a <run algorithm> -c run.toml`, plus `--lammps-cmd`) and stops with an error if the parser rejects it. Run options on the command line of the helper that are not in `run.toml` would not reach the job, so the command refuses them and asks you to put them into `run.toml`. The default output is `run-mfmc-<cluster>.sh`; an existing file is never overwritten.
 
 Example `run.toml` (T3: bitwise replay of the paper-I calibration `m6_e10_c_lj` and its `oms_1e5` samples on Marvin):
 ```toml
@@ -550,7 +649,9 @@ ncpu_override = {1024 = 6, 512 = 4, 256 = 2, 128 = 2, 64 = 1, 32 = 1}
 ## Notes
 The generation of input files for LAMMPS involves external software, namely [fftool](https://github.com/paduagroup/fftool) and [packmol](https://m3g.github.io/packmol/).
 After completion of the MD simulation, the diffusion coefficient of water is calculated externally, using [TRAVIS](http://www.travis-analyzer.de/) and [msdiff](https://github.com/kirchners-manta/msdiff).
-For the sake of simplicity, the execution of these programs is not included in the code.
+Which of these programs the code runs itself depends on the algorithm.
+In the step-by-step procedure of paper I, `chemmodel-prep` runs fftool and packmol, whereas the user runs LAMMPS, TRAVIS and msdiff, and `chemmodel-post` then reads the output files of LAMMPS and msdiff.
+In contrast, `markov-chain` and `mfda-smoke` with `--forward-model md`, and `mfmc-run` with `forward_model = "md"`, run fftool, packmol, LAMMPS, TRAVIS and msdiff themselves, so all five programs must be installed.
 
 
 ## Reference

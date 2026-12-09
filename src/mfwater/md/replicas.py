@@ -1,15 +1,20 @@
 """Average the forward model over independent replicas that run concurrently.
 
+Technical side. For the sampler the object defined here is the forward model
+``forward(N, theta) -> D``; that the value is a mean over several simulations
+is not visible to it.
+
 One MD evaluation of ``(N, theta)`` gives a noisy diffusion coefficient. The
-mean of ``M`` independent evaluations (replicas: same parameters, different
-seeds) has a smaller noise. :class:`ReplicatedForwardModel` returns this mean
-and runs the replicas at the same time, so that they cost core-hours but
-little additional wall time.
+mean of ``R`` independent evaluations (replicas: same parameters, different
+seeds) has a smaller noise. ``R`` is the number ``R_l`` of the SI for the level
+with ``N_l = N``, and the mean is the last step of ``ForwardModelEval`` (SI).
+:class:`ReplicatedForwardModel` returns this mean and runs the replicas at the
+same time, so that they cost core-hours but little additional wall time.
 
 Every replica is an ordinary cache entry of
 :class:`~mfwater.md.cache.CachedForwardModel`: replica 0 is the evaluation
 without replicas (same key, directory and seeds), replica ``r >= 1`` has the
-explicit seeds of :func:`~mfwater.md.forward_model.replica_seeds`. The cache
+explicit seeds of :func:`~mfwater.md.keys.replica_seeds`. The cache
 stores the individual values; the mean is formed when the value is requested.
 
 Concurrency: the replicas run in threads of the calling process. This is
@@ -30,7 +35,8 @@ from pathlib import Path
 import numpy as np
 
 from .cache import CachedForwardModel
-from .forward_model import ForwardModel, replica_seeds
+from .forward_model import ForwardModel
+from .keys import replica_seeds
 
 
 class ReplicatedForwardModel:
@@ -61,6 +67,10 @@ class ReplicatedForwardModel:
         cache_dir: str | Path,
         replicas: Mapping[int, int] | None = None,
     ) -> None:
+        """Create one cached forward model (lane) per replica index.
+
+        Parameters are described in the class docstring.
+        """
         self.replicas = dict(replicas or {})
         n_lanes = max(self.replicas.values(), default=1)
         self.lanes = [
@@ -69,12 +79,24 @@ class ReplicatedForwardModel:
 
     @property
     def n_hits(self) -> int:
-        """Number of replica evaluations answered from memo or disk."""
+        """Number of replica evaluations answered from memo or disk.
+
+        Returns
+        -------
+        int
+            Sum of the hits of all lanes.
+        """
         return sum(lane.n_hits for lane in self.lanes)
 
     @property
     def n_computed(self) -> int:
-        """Number of replica evaluations computed by the wrapped models."""
+        """Number of replica evaluations computed by the wrapped models.
+
+        Returns
+        -------
+        int
+            Sum of the computed evaluations of all lanes.
+        """
         return sum(lane.n_computed for lane in self.lanes)
 
     def replica_seeds(

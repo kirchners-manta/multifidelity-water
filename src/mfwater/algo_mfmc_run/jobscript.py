@@ -6,14 +6,15 @@ import argparse
 import tomllib
 from pathlib import Path
 
-from ..algo_mfda.jobscript import load_profile, render_jobscript
+from ..algo_mfda.jobscript import load_profile, parse_job_args, render_jobscript
 from .config import build_config
 
 
 def mfmc_jobscript(args: argparse.Namespace) -> int:
     """Write a ready-to-submit batch script for an ``mfmc-run`` described by a run TOML.
 
-    The settings are validated with :func:`build_config`. ``--ntasks`` is the
+    The settings are those of the job command line (:func:`parse_job_args`), validated
+    with :func:`build_config`. ``--ntasks`` is the
     ``total_cpus`` of the run TOML, which must be given explicitly and fit on one node.
     Submitting the script several times runs several jobs on the same run directory
     (they share the work, see the README).
@@ -39,13 +40,20 @@ def mfmc_jobscript(args: argparse.Namespace) -> int:
     """
     if args.config is None:
         raise ValueError("mfmc-jobscript needs the run settings: -c run.toml.")
-    if args.total_cpus is None:
-        raise ValueError(
-            "mfmc-jobscript needs total_cpus (cores of the allocation) in the run TOML "
-            "or as --total-cpus."
-        )
     profile = load_profile(args.cluster, args.cluster_file)
-    cfg = build_config(args)  # raises on invalid algorithm settings
+    # The job script passes the run TOML as ``-c`` and sets ``--lammps-cmd`` from the
+    # cluster profile only if the TOML does not set ``lammps_cmd`` itself (the TOML
+    # overrides the command line).
+    run_toml = Path(args.config).resolve()
+    with open(run_toml, "rb") as f:
+        run_keys = {k.replace("-", "_") for k in tomllib.load(f)}
+    set_cmd = "lammps_cmd" not in run_keys
+    job = parse_job_args(args, "mfmc-run", run_toml, profile, set_cmd)
+    if job.total_cpus is None:
+        raise ValueError(
+            "mfmc-jobscript needs total_cpus (cores of the allocation) in the run TOML."
+        )
+    cfg = build_config(job)  # raises on invalid algorithm settings
     ntasks = cfg.total_cpus
     if ntasks > profile.cores_per_node:
         raise ValueError(
@@ -53,16 +61,13 @@ def mfmc_jobscript(args: argparse.Namespace) -> int:
             f"({profile.cores_per_node} cores)."
         )
 
-    run_toml = Path(args.config).resolve()
-    with open(run_toml, "rb") as f:
-        run_keys = {k.replace("-", "_") for k in tomllib.load(f)}
     job_name = cfg.workdir.resolve().name
     text = render_jobscript(
         profile,
         ntasks,
         job_name,
         run_toml,
-        "lammps_cmd" not in run_keys,
+        set_cmd,
         template=f"jobscript_{profile.scheduler}_mfmc.sh.template",
     )
     out = Path(args.jobscript or f"run-mfmc-{profile.name}.sh")

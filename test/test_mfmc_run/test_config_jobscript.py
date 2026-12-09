@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from collections.abc import Callable
 from pathlib import Path
 
@@ -10,11 +11,12 @@ import h5py
 import numpy as np
 import pytest
 
+from mfwater import constants
 from mfwater.algo_mfda.jobscript import load_profile, render_jobscript
 from mfwater.algo_mfmc_run.config import budget_label, build_config
 from mfwater.algo_mfmc_run.results import write_hdf5_once, write_json_once
 from mfwater.algo_mfmc_run.sampling import draw_samples, read_samples
-from mfwater.argparser import constants, parse_args, parser
+from mfwater.argparser import parse_args, parser
 from mfwater.cli import console_entry_point
 
 DATA = Path(__file__).parents[1] / "data"
@@ -35,7 +37,7 @@ replay_performance_from = {"1e5" = "%s"}
 
 
 def parse(*argv: str) -> argparse.Namespace:
-    return parse_args(parser(), ["-a", "mfmc-run", *argv])
+    return parse_args(parser(), ["-a", "mfmc-run", "--forward-model", "dummy", *argv])
 
 
 def write_toml(tmp: Path, text: str = RUN_TOML) -> Path:
@@ -199,6 +201,30 @@ def test_write_once_equal_content_with_strings(tmp_path: Path) -> None:
     assert not write_hdf5_once(path, _mixed_writer())
 
 
+def test_write_once_ignores_leftover_of_same_process_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A leftover temporary file of a dead process with our id does not block us."""
+    monkeypatch.setattr(os, "getpid", lambda: 4242)
+    leftover = tmp_path / ".x.hdf5.4242.tmp"
+    leftover.write_text("garbage")
+    path = tmp_path / "x.hdf5"
+    assert write_hdf5_once(path, _mixed_writer())
+    assert leftover.read_text() == "garbage"
+    assert sorted(p.name for p in tmp_path.iterdir()) == [".x.hdf5.4242.tmp", "x.hdf5"]
+
+
+def test_write_json_once_ignores_leftover_of_same_process_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A leftover temporary file of a dead process with our id does not block us."""
+    monkeypatch.setattr(os, "getpid", lambda: 4242)
+    leftover = tmp_path / ".x.json.4242.tmp"
+    leftover.write_text("garbage")
+    assert write_json_once(tmp_path / "x.json", {"a": 1})
+    assert sorted(p.name for p in tmp_path.iterdir()) == [".x.json.4242.tmp", "x.json"]
+
+
 def test_write_once_detects_string_attribute_difference(tmp_path: Path) -> None:
     path = tmp_path / "x.hdf5"
     assert write_hdf5_once(path, _mixed_writer("mfmc-run"))
@@ -320,5 +346,77 @@ def test_mfmc_jobscript_errors(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
             ["-a", "mfmc-jobscript", "-c", str(big), "--cluster", "marvin"]
         )
     with pytest.raises(ValueError, match="-c"):
-        console_entry_point(["-a", "mfmc-jobscript", "--cluster", "marvin"])
+        console_entry_point(
+            ["-a", "mfmc-jobscript", "--forward-model", "dummy", "--cluster", "marvin"]
+        )
     assert not list(tmp_path.glob("run-mfmc-*.sh"))
+
+
+def mfmc_jobscript_argv(run: Path, *extra: str) -> list[str]:
+    """Command line of ``mfmc-jobscript`` for the Marvin profile."""
+    return ["-a", "mfmc-jobscript", "-c", str(run), "--cluster", "marvin", *extra]
+
+
+def test_mfmc_jobscript_forward_model_only_on_helper_command_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The job would exit 2 for the missing forward model, so no script is written."""
+    monkeypatch.chdir(tmp_path)
+    run = write_toml(tmp_path)
+    run.write_text(run.read_text().replace('forward_model = "md"\n', ""))
+    with pytest.raises(ValueError, match="needs --forward-model"):
+        console_entry_point(mfmc_jobscript_argv(run, "--forward-model", "dummy"))
+    assert not list(tmp_path.glob("run-mfmc-*.sh"))
+
+
+def test_mfmc_jobscript_algorithm_key_naming_the_helper(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``algorithm = "mfmc-jobscript"`` in the run TOML contradicts ``-a mfmc-run``."""
+    monkeypatch.chdir(tmp_path)
+    run = write_toml(tmp_path)
+    run.write_text(run.read_text() + 'algorithm = "mfmc-jobscript"\n')
+    with pytest.raises(ValueError, match="contradicts"):
+        console_entry_point(mfmc_jobscript_argv(run))
+    assert not list(tmp_path.glob("run-mfmc-*.sh"))
+
+
+def test_mfmc_jobscript_run_option_only_on_helper_command_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run option that is not in the run TOML would not reach the job."""
+    monkeypatch.chdir(tmp_path)
+    run = write_toml(tmp_path)
+    run.write_text(
+        "\n".join(l for l in run.read_text().splitlines() if "workdir" not in l)
+    )
+    with pytest.raises(ValueError, match="--workdir.*Put them into run.toml"):
+        console_entry_point(mfmc_jobscript_argv(run, "--workdir", "cliwd"))
+    assert not list(tmp_path.glob("run-mfmc-*.sh"))
+
+
+def test_mfmc_jobscript_lammps_cmd_only_on_helper_command_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The job passes the profile's command, so the helper option would be ignored."""
+    monkeypatch.chdir(tmp_path)
+    run = write_toml(tmp_path)
+    with pytest.raises(ValueError, match="--lammps-cmd.*Put them into run.toml"):
+        console_entry_point(
+            mfmc_jobscript_argv(run, "--lammps-cmd", "mine {ncpu} {input}")
+        )
+    assert not list(tmp_path.glob("run-mfmc-*.sh"))
+
+
+def test_mfmc_jobscript_lammps_cmd_on_command_line_and_in_run_toml(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The run TOML wins over the helper command line without an error."""
+    monkeypatch.chdir(tmp_path)
+    run = write_toml(tmp_path)
+    run.write_text(run.read_text() + 'lammps_cmd = "mine {ncpu} {input}"\n')
+    console_entry_point(
+        mfmc_jobscript_argv(run, "--lammps-cmd", "other {ncpu} {input}")
+    )
+    (script,) = tmp_path.glob("run-mfmc-*.sh")
+    assert "    --lammps-cmd" not in script.read_text()

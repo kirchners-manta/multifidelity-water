@@ -18,15 +18,26 @@ from ..argparser import parse_args, parser
 def console_entry_point(argv: Sequence[str] | None = None) -> int:
     """Dispatch the selected MFWater algorithm from command line arguments.
 
+    The arguments are parsed (including an optional ``-c`` configuration file) and the
+    function of the algorithm given by ``-a`` is called. Each algorithm function takes
+    the parsed namespace and returns an exit code.
+
     Parameters
     ----------
-    argv : Sequence[str]
-        The command line arguments, by default None.
+    argv : Sequence[str] | None, optional
+        The command line arguments, by default ``None`` (``sys.argv[1:]``).
 
     Returns
     -------
     int
-        Exit code, ``0`` for success.
+        Exit code of the algorithm, ``0`` for success.
+
+    Raises
+    ------
+    SystemExit
+        If the command line is invalid (raised by argparse).
+    ValueError
+        If ``-a`` is not given or names an unknown algorithm.
     """
     args = parse_args(parser(), argv)
 

@@ -1,8 +1,13 @@
 """Cluster-independent job scripts for MFDA runs.
 
+Technical side. This module writes the batch script that starts a
+``markov-chain`` run on a cluster (``mfda-jobscript``). It contains no part of
+the algorithm; of the run settings it only needs the number of cores.
+
 A cluster is described by a small TOML profile (``data/clusters/<name>.toml``)
 holding the scheduler header values, the environment setup and the LAMMPS launch
-commands (one for runs on one node, optionally one for runs on several nodes). The job script itself comes from one template per scheduler
+commands (one for runs on one node, optionally one for runs on several nodes).
+The job script itself comes from one template per scheduler
 (``data/jobscript_<scheduler>.sh.template``). Adding a cluster therefore means
 adding one TOML file (or passing ``--cluster-file``).
 """
@@ -10,6 +15,8 @@ adding one TOML file (or passing ``--cluster-file``).
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import math
 import shlex
 import tomllib
@@ -17,7 +24,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .markov_chain import build_config
+from ..argparser import parse_args, parser
+from ..argparser.argparser import DEFAULT_WORKDIR, WORKDIR_DEFAULTS
+from .arguments import build_config
 from .run_manager import cpus_per_level, required_cpus
 
 _DATA_DIR = Path(__file__).parent / "data"
@@ -147,12 +156,13 @@ def node_layout(
     Each MD run must fit on one node as a whole, and at the peak all chains may
     be on the same level. The result is the smallest number of nodes and, for
     this number, the smallest tasks per node ``t`` such that for every level
-    ``k``: ``nodes * (t // cpus_k) >= chains * M_k`` and ``t <= cores_per_node``.
+    ``l``: ``nodes * (t // cpus_l) >= chains * R_l`` and ``t <= cores_per_node``.
+    ``R_l`` is the number of replicas of the level.
 
     Parameters
     ----------
     levels : list[tuple[int, int, int]]
-        Per level ``(N_k, M_k, cpus_k)``, see
+        Per level ``(N_l, R_l, cpus_l)``, see
         :func:`~.run_manager.cpus_per_level`.
     chains : int
         Number of Markov chains.
@@ -176,7 +186,7 @@ def node_layout(
         )
     nodes = 1
     while True:
-        # runs per node needed on level k: ceil(chains * M_k / nodes)
+        # runs per node needed on level l: ceil(chains * R_l / nodes)
         tasks = max(cpus * math.ceil(chains * m / nodes) for _, m, cpus in levels)
         if tasks <= cores_per_node:
             return nodes, tasks
@@ -286,12 +296,105 @@ def render_jobscript(
     )
 
 
+#: Options of the helper command itself; they are not run options of the job.
+_HELPER_OPTIONS = ("algorithm", "cluster", "cluster_file", "jobscript", "config")
+
+
+def parse_job_args(
+    args: argparse.Namespace,
+    run_algorithm: str,
+    run_toml: Path,
+    profile: ClusterProfile,
+    set_lammps_cmd: bool,
+) -> argparse.Namespace:
+    """Parse the command line that the job script runs.
+
+    The job script runs ``mfwater -a <run_algorithm> -c <run_toml>``, plus
+    ``--lammps-cmd`` of the profile if the run TOML does not set it. This function
+    parses exactly that command line, so that everything the job would reject
+    (a TOML without ``forward-model``, an ``algorithm`` key that names the helper)
+    is reported now and not on the cluster. The result, not the command line of
+    the helper, defines the job name and the number of tasks. A run option that
+    only the command line of the helper carries does not reach the job; it is
+    refused. The ``--lammps-cmd`` of a run on several nodes differs from the one
+    parsed here, but only in its text.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Parsed arguments of the helper command.
+    run_algorithm : str
+        Algorithm the job runs (``markov-chain`` or ``mfmc-run``).
+    run_toml : Path
+        Absolute path of the run TOML.
+    profile : ClusterProfile
+        Cluster profile, whose ``lammps_cmd`` the job would pass.
+    set_lammps_cmd : bool
+        Whether the job script passes ``--lammps-cmd``.
+
+    Returns
+    -------
+    argparse.Namespace
+        The arguments of the job.
+
+    Raises
+    ------
+    ValueError
+        If the parser rejects the job command line, or a run option is given on the
+        command line of the helper and not in the run TOML.
+    """
+    argv = ["-a", run_algorithm, "-c", str(run_toml)]
+    if set_lammps_cmd:
+        argv += ["--lammps-cmd", profile.lammps_cmd]
+    job_parser = parser()
+    message = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(message):
+            job_args = parse_args(job_parser, argv)
+    except SystemExit:
+        raise ValueError(
+            f"the job script would run 'mfwater {shlex.join(argv)}', which the "
+            f"parser rejects: {message.getvalue().strip().splitlines()[-1]} "
+            "All settings of the run must be in the run TOML."
+        ) from None
+
+    # The helper and the job differ legitimately in the default workdir (the default
+    # depends on the algorithm) and in --lammps-cmd (set from the profile). The
+    # helper namespace already holds the run TOML merged in, so a --lammps-cmd that
+    # differs from the default while the TOML has none comes from the helper command
+    # line and would be replaced by the profile's command in the job.
+    reference = dict(vars(job_args))
+    if set_lammps_cmd:
+        reference["lammps_cmd"] = job_parser.get_default("lammps_cmd")
+    if args.workdir == WORKDIR_DEFAULTS.get(args.algorithm, DEFAULT_WORKDIR):
+        reference["workdir"] = args.workdir
+    # the option name of an attribute (``n_molecules`` is ``--molecules``)
+    flags = {
+        action.dest: action.option_strings[-1]
+        for action in job_parser._actions
+        if action.option_strings
+    }
+    cli_only = sorted(
+        flags[key]
+        for key, value in vars(args).items()
+        if key not in _HELPER_OPTIONS and value != reference[key]
+    )
+    if cli_only:
+        raise ValueError(
+            "the job script runs only the run TOML, so these options of the command "
+            f"line would not reach the job: {', '.join(cli_only)}. "
+            f"Put them into {run_toml.name}."
+        )
+    return job_args
+
+
 def mfda_jobscript(args: argparse.Namespace) -> int:
     """Write a batch job script for an MFDA run described by a run TOML.
 
-    The run settings are validated with :func:`build_config`; the number of
+    The run settings are those of the job command line
+    (:func:`parse_job_args`), validated with :func:`build_config`; the number of
     tasks is the peak of the run (:func:`~.run_manager.required_cpus`:
-    ``chains * max_k(replicas_k * calc_cpus(N_k))``). If the peak fits on one
+    ``chains * max_l(R_l * calc_cpus(N_l))``). If the peak fits on one
     node, the script asks for one node and uses the ``cmd`` of the profile. If
     not, and the profile has ``[lammps] cmd_multi_node``, the script asks for the
     nodes and tasks per node of :func:`node_layout` and uses that command, which
@@ -313,7 +416,8 @@ def mfda_jobscript(args: argparse.Namespace) -> int:
     ------
     ValueError
         If ``-c`` is missing, the cluster profile or the run settings are
-        invalid, or the tasks do not fit on one node and the profile has no
+        invalid, the job command line is rejected by the parser, a run option is
+        not in the run TOML, or the tasks do not fit on one node and the profile has no
         ``cmd_multi_node``.
     FileExistsError
         If the output file exists (it is never overwritten).
@@ -321,33 +425,34 @@ def mfda_jobscript(args: argparse.Namespace) -> int:
     if args.config is None:
         raise ValueError("mfda-jobscript needs the run settings: -c run.toml.")
     profile = load_profile(args.cluster, args.cluster_file)
-    build_config(args)  # raises on invalid algorithm settings
-    ntasks = required_cpus(args)
+    run_toml = Path(args.config).resolve()
+    with open(run_toml, "rb") as f:
+        run_keys = {k.replace("-", "_") for k in tomllib.load(f)}
+    set_cmd = "lammps_cmd" not in run_keys
+    job = parse_job_args(args, "markov-chain", run_toml, profile, set_cmd)
+    build_config(job)  # raises on invalid algorithm settings
+    ntasks = required_cpus(job)
     layout = None
     if ntasks > profile.cores_per_node:
         if not profile.lammps_cmd_multi_node:
             levels = ", ".join(
                 f"N={n}: {m} x {cpus} = {m * cpus}"
-                for n, m, cpus in cpus_per_level(args)
+                for n, m, cpus in cpus_per_level(job)
             )
             raise ValueError(
                 f"{ntasks} tasks do not fit on one node of '{profile.name}' "
                 f"({profile.cores_per_node} cores). The peak of the run is "
-                f"{int(args.n_chains)} chain(s) x {ntasks // int(args.n_chains)} "
+                f"{int(job.n_chains)} chain(s) x {ntasks // int(job.n_chains)} "
                 "cores, the largest product of replicas and CPUs per MD run over "
                 f"the levels ({levels}). The profile has no multi-node command: "
                 "add [lammps] cmd_multi_node to it, or reduce --chains or "
                 "--replicas."
             )
         layout = node_layout(
-            cpus_per_level(args), int(args.n_chains), profile.cores_per_node
+            cpus_per_level(job), int(job.n_chains), profile.cores_per_node
         )
 
-    run_toml = Path(args.config).resolve()
-    with open(run_toml, "rb") as f:
-        run_keys = {k.replace("-", "_") for k in tomllib.load(f)}
-    job_name = Path(args.workdir).resolve().name
-    set_cmd = "lammps_cmd" not in run_keys
+    job_name = Path(job.workdir).resolve().name
     if layout is not None and not set_cmd:
         print(
             f"Warning: {run_toml.name} sets lammps_cmd and the run needs "

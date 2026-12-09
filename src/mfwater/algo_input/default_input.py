@@ -1,5 +1,11 @@
 """
-Module to build an .hdf5 file with default input for MF-Water.
+Build and validate the HDF5 input file of the legacy paper-I algorithms.
+
+The file holds one group ``models`` with one subgroup ``model_k`` per model. Each
+algorithm of the chain (``build``, ``chemmodel-prep``, ``chemmodel-post``, ``mfmc-prep``,
+``model-select``, ``eval-estimator``, ``mfmc``) adds datasets and attributes, and stores
+its name in the root attribute ``last_algo``. :func:`check_input_file` guards each step by
+checking that the previous step has run and that its results are present.
 """
 
 from __future__ import annotations
@@ -26,12 +32,17 @@ def build_default_input(args: argparse.Namespace) -> int:
     Parameters
     ----------
     args : argparse.Namespace
-        Command line arguments containing the path to the input file.
+        Command line arguments. ``args.output`` is the file to create, ``args.n_models``
+        the number of models, ``args.n_molecules`` and ``args.n_evals`` the molecules and
+        evaluations per model (single value or list). If ``n_molecules`` is ``None``,
+        the defaults are powers of two from ``2**(n_models + 4)`` down to ``2**5``
+        molecules; if ``n_evals`` is ``None``, 100 evaluations per model. The values
+        are normalised to lists in place on ``args``.
 
     Returns
     -------
     int
-        The exit code of the function, by default 0.
+        Exit code, ``0`` for success.
 
     Raises
     ------
@@ -39,10 +50,11 @@ def build_default_input(args: argparse.Namespace) -> int:
         If the output file exists and either the session is not interactive or the user
         declines to overwrite it.
     ValueError
-        If the numbers of models, molecules or evaluations are inconsistent.
+        If the numbers of models, molecules or evaluations are inconsistent: the
+        molecules must be strictly descending (model 1 is the high-fidelity model) and
+        the evaluations non-decreasing.
     """
-
-    # check if specified output file already exists
+    # an existing file is only replaced on request: it may be the input of a later run
     if Path(args.output).is_file() and not getattr(args, "overwrite", False):
         # input() would block a batch job or fail with EOFError on a closed stdin
         if not sys.stdin.isatty():
@@ -60,7 +72,7 @@ def build_default_input(args: argparse.Namespace) -> int:
                 f"Not overwriting existing file '{args.output}'. Exiting."
             )
 
-    # default settings for molecules and evaluations
+    # defaults: halving system sizes, 100 evaluations each
     if args.n_molecules is None:
         args.n_molecules = [
             2 ** (args.n_models + 5 - i) for i in range(1, args.n_models + 1)
@@ -68,15 +80,14 @@ def build_default_input(args: argparse.Namespace) -> int:
     if args.n_evals is None:
         args.n_evals = [100 for _ in range(args.n_models)]
 
-    # check if the input model specifications are valid
-    # number of models / molecules
+    # molecules per model: right count, strictly descending
     if isinstance(args.n_molecules, int):
         args.n_molecules = [args.n_molecules]
     if len(args.n_molecules) != args.n_models:
         raise ValueError(
             f"Numbers of molecules ({len(args.n_molecules)}) does not match number of models ({args.n_models})."
         )
-    # also make sure that the numbers of molecules are ordered n_1 > n_2 > ... > n_n
+    # n_1 > n_2 > ... > n_n, so that model 1 is the largest (high-fidelity) system
     if args.n_molecules != sorted(args.n_molecules, reverse=True) or len(
         set(args.n_molecules)
     ) != len(args.n_molecules):
@@ -84,8 +95,8 @@ def build_default_input(args: argparse.Namespace) -> int:
             f"Numbers of molecules ({args.n_molecules}) is not ordered. Please provide a list of integers in descending order."
         )
 
-    # evaluations
-    # the number of evaluations has to be 0 < m_1 <= m_2 <= ... <= m_n
+    # evaluations per model: right count, 0 < m_1 <= m_2 <= ... <= m_n (the samples of
+    # a model are a subset of those of the next coarser one, as the MFMC estimator needs)
     if isinstance(args.n_evals, int):
         args.n_evals = [args.n_evals]
     if len(args.n_evals) != args.n_models:
@@ -98,11 +109,8 @@ def build_default_input(args: argparse.Namespace) -> int:
         )
 
     with h5py.File(Path(args.output), "w") as f:
-        # create a group for the models with an attribute being the number of models
         models = f.create_group("models")
         models.attrs["n_models"] = args.n_models
-        # create a subroup for each model
-        # add the number of model evaluations and the number of molecules
         for i in range(1, models.attrs["n_models"] + 1):
             model = models.create_group(f"model_{i}")
             model.attrs["n_evals"] = args.n_evals[i - 1]
@@ -112,7 +120,6 @@ def build_default_input(args: argparse.Namespace) -> int:
             (name, mod) for name, mod in models.items() if isinstance(mod, h5py.Group)
         ]
 
-        # print output to user
         print(f"Input file '{args.output}' created with the following settings:")
         print(f"{'Model':<8}  {'Mols':>7}  {'Evals':>12}")
         print("-" * 31)
@@ -121,24 +128,34 @@ def build_default_input(args: argparse.Namespace) -> int:
                 f"{name:<8}  {mod.attrs['n_molecules']:7d}  {mod.attrs['n_evals']:12d}"
             )
 
-        # add last executed algorithm to the file
         f.attrs["last_algo"] = args.algorithm
 
     return 0
 
 
 def check_input_file(
-    input: str | Path | None, algo: str, models_dir: str | Path = "models"
+    input_file: str | Path | None, algo: str, models_dir: str | Path = "models"
 ) -> None:
     """
     Validate that the input file exists and matches algorithm requirements.
 
+    For every algorithm a table lists which algorithms may have run before
+    (``last_algo``), which groups and attributes the file must have, and which
+    attributes and datasets each model group must have. These are checked: the
+    ``last_algo`` attribute (skipped for files without it), the group ``models``, its
+    attributes and, for every model group in it, the attributes and datasets. The
+    ``datasets`` entries of the ``models`` group itself (for example ``lj_params`` and
+    ``seeds``) are *not* checked: they document the expected content, and files of
+    earlier paper versions legitimately lack them.
+
     Parameters
     ----------
-    input : str | Path | None
+    input_file : str | Path | None
         Path to the input file.
     algo : str
-        Name of the algorithm to validate against.
+        Name of the algorithm to validate against: one of ``chemmodel-prep``,
+        ``chemmodel-post``, ``mfmc-prep``, ``model-select``, ``eval-estimator`` or
+        ``mfmc``.
     models_dir : str | Path, optional
         Directory of the MD evaluations, only checked for ``chemmodel-post``. Default
         ``"models"``.
@@ -153,15 +170,14 @@ def check_input_file(
     RuntimeError
         If the last executed algorithm is incompatible with ``algo`` or required groups,
         attributes or datasets are missing.
+    KeyError
+        If ``algo`` is not one of the algorithms listed above.
     """
-
-    # check input file
-    if input is None:
+    if input_file is None:
         raise ValueError("No input file given.")
-    elif Path(input).exists() is False:
-        raise FileNotFoundError(f"Input file {input} does not exist.")
+    elif Path(input_file).exists() is False:
+        raise FileNotFoundError(f"Input file {input_file} does not exist.")
 
-    # check for the model directory
     if algo == "chemmodel-post" and not Path(models_dir).exists():
         raise FileNotFoundError(
             f"No models directory '{models_dir}' found. Run chemical_model_prep first."
@@ -182,12 +198,14 @@ def check_input_file(
         last_algo: list[str]
         models: ModelInfo
 
-    # dictionary to store which attributes and datasets are required for each algorithm
+    # Requirements per algorithm. Not all entries are checked: the top-level
+    # "datasets" (of the models group) document the expected content only, no code
+    # reads them; "group", "attrs", "last_algo" and the entries of "models" are checked.
     req_attrs: dict[str, AlgoInput] = {
         "chemmodel-prep": {
             "group": ["models"],
             "attrs": ["n_models"],
-            "datasets": ["lj_params", "seeds"],
+            "datasets": [],  # created by chemmodel-prep itself
             "last_algo": ["build", "eval-estimator"],
             "models": {
                 "attrs": ["n_evals", "n_molecules"],
@@ -281,9 +299,7 @@ def check_input_file(
         },
     }
 
-    # check if the right attributes are present in the input file
-    with h5py.File(input, "r") as f:
-        # check if the lastly executed algorithm is accepted
+    with h5py.File(input_file, "r") as f:
         if (
             "last_algo" in f.attrs
             and f.attrs["last_algo"] not in req_attrs[algo]["last_algo"]
@@ -291,26 +307,21 @@ def check_input_file(
             raise RuntimeError(
                 f"Last executed algorithm '{f.attrs['last_algo']}' is not compatible with the current selected algorithm '{algo}'.\nPossible last executed algorithms are: {req_attrs[algo]['last_algo']}"
             )
-        # check if the group is present
         for group in req_attrs[algo]["group"]:
             if group not in f:
                 raise RuntimeError(f"Group {group} not found in input file.")
-        # check if the attributes are present
         for attr in req_attrs[algo]["attrs"]:
             if attr not in f["models"].attrs:
                 raise RuntimeError(f"Attribute {attr} not found in input file.")
-        # check if the models are present
         for model_name, model in f["models"].items():
             if not isinstance(model, h5py.Group):
                 continue
 
-            # check if the model is valid
             for attr in req_attrs[algo]["models"]["attrs"]:
                 if attr not in model.attrs:
                     raise RuntimeError(
                         f"Attribute {attr} not found in input file for model {model_name}."
                     )
-            # check if the datasets are present
             for dataset in req_attrs[algo]["models"]["datasets"]:
                 if dataset not in model:
                     raise RuntimeError(

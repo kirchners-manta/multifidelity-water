@@ -136,3 +136,25 @@ def test_custom_argparse_action_not_more_than() -> None:
             parser.parse_args(["--value", "11"])
         with pytest.raises(SystemExit):
             parser.parse_args(["--value", "3", "12"])
+
+
+@pytest.mark.parametrize(
+    ("action", "bad", "text"),
+    [
+        (action_not_less_than(5), "4", "at least 5"),
+        (action_not_more_than(10), "11", "at most 10"),
+        (action_in_range(1, 10), "11", "from 1 to 10, both included"),
+    ],
+)
+def test_range_error_message_states_inclusive_bound(
+    action: type[argparse.Action],
+    bad: str,
+    text: str,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The error message names the bound as inclusive, not as 'larger than'."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--x", type=float, action=action)
+    with pytest.raises(SystemExit):
+        parser.parse_args(["--x", bad])
+    assert text in capsys.readouterr().err

@@ -9,22 +9,19 @@ from typing import Any
 import numpy as np
 import pytest
 
-from mfwater.algo_mfda.cache import CachedForwardModel
-from mfwater.algo_mfda.forward_model import ForwardModel
-from mfwater.algo_mfda.markov_chain import (
-    _FREE_MASKS,
+from mfwater import constants
+from mfwater.algo_mfda.arguments import build_config, make_config
+from mfwater.algo_mfda.engine import (
     ChainResult,
-    build_config,
-    make_config,
-    run_chain,
-)
-from mfwater.algo_mfda.multifidelity_mcmc import (
     MFDAConfig,
     acceptance_probability,
     log_likelihood,
     mfda_estimator,
+    run_chain,
 )
-from mfwater.argparser import constants
+from mfwater.algo_mfda.problem import FREE_MASKS
+from mfwater.md.cache import CachedForwardModel
+from mfwater.md.forward_model import ForwardModel
 
 
 def toy_forward(n: int, theta: np.ndarray) -> float:
@@ -396,18 +393,18 @@ def test_likelihood_settings_validation() -> None:
     MFDAConfig(
         **kw, likelihood_widths=(0.0, 0.0), fs_corrections=(0.0, 0.0)
     )  # 0 is legal
-    with pytest.raises(ValueError, match="Expected 2 values for likelihood_widths"):
-        MFDAConfig(**kw, likelihood_widths=(0.0,), fs_corrections=(0.0, 0.0))
     with pytest.raises(ValueError, match="finite"):
         MFDAConfig(
             **kw, likelihood_widths=(0.1, float("nan")), fs_corrections=(0.0, 0.0)
         )
-    with pytest.raises(ValueError, match="Expected 3 values for likelihood_widths"):
+    with pytest.raises(
+        ValueError, match=r"--likelihood-widths needs one value per level: 3"
+    ):
         build_config(make_args(likelihood_widths=[0.1, 0.1]))
 
 
 def test_every_free_mask_has_a_free_component() -> None:
-    assert all(any(mask) and len(mask) == 3 for mask in _FREE_MASKS.values())
+    assert all(any(mask) and len(mask) == 3 for mask in FREE_MASKS.values())
 
 
 def test_replicas_validation() -> None:

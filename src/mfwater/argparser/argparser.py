@@ -1,8 +1,10 @@
 """
 Command line parser utilities for MFWater.
-"""
 
-#############################################
+This module defines the ``mfwater`` command line (:func:`parser`), the validators and
+bound-checking actions for its options, and :func:`parse_args`, which merges an optional
+TOML configuration file (``-c``) into the command line.
+"""
 
 from __future__ import annotations
 
@@ -83,31 +85,47 @@ def is_dir(path: str | Path) -> str | Path:
     return path
 
 
+def _normalize_values(values: Any) -> list[Any]:
+    """Normalize argparse action values to a list.
+
+    Depending on ``nargs``, argparse passes a single value or a list. The
+    bound-checking actions below treat both alike.
+
+    Parameters
+    ----------
+    values : Any
+        Value(s) as passed to ``argparse.Action.__call__``: ``None``, one string
+        or number, or a sequence of them.
+
+    Returns
+    -------
+    list[Any]
+        ``[]`` for ``None``, a one-element list for a single string or number,
+        otherwise the elements of ``values``.
+    """
+    if values is None:
+        return []
+    if isinstance(values, str):
+        return [values]
+    if isinstance(values, Real):
+        return [values]
+    return list(values)
+
+
 def action_not_less_than(min_value: float = 0.0) -> type[argparse.Action]:
     """Create an argparse action that rejects values below a minimum.
 
     Parameters
     ----------
     min_value : float, optional
-        Minimum accepted value, by default 0.0.
+        Minimum accepted value, by default 0.0. The bound itself is accepted.
 
     Returns
     -------
     type[argparse.Action]
-        Custom action class that enforces the lower bound.
+        Custom action class that enforces the lower bound. A single value is stored
+        as a scalar, several values (``nargs="+"``) as a list.
     """
-
-    def _normalize_values(
-        values: Any,
-    ) -> list[Any]:
-        """Normalize argparse action values to a list."""
-        if values is None:
-            return []
-        if isinstance(values, str):
-            return [values]
-        if isinstance(values, Real):
-            return [values]
-        return list(values)
 
     class CustomActionLessThan(argparse.Action):
         """
@@ -121,12 +139,29 @@ def action_not_less_than(min_value: float = 0.0) -> type[argparse.Action]:
             values: Any,
             option_string: str | None = None,
         ) -> None:
+            """Check the lower bound and store the value(s) in the namespace.
 
+            Parameters
+            ----------
+            p : argparse.ArgumentParser
+                Parser, used to report an invalid value.
+            args : argparse.Namespace
+                Namespace in which the value is stored under ``self.dest``.
+            values : Any
+                The converted command line value(s).
+            option_string : str | None, optional
+                Option as typed on the command line, used in the error message.
+
+            Raises
+            ------
+            SystemExit
+                Through ``p.error`` if a value is smaller than ``min_value``.
+            """
             normalized_values = _normalize_values(values)
 
             if any(value < min_value for value in normalized_values):
                 p.error(
-                    f"Option '{option_string}' takes only values larger than {min_value}. {normalized_values} is not accepted."
+                    f"Option '{option_string}' takes only values of at least {min_value}. {normalized_values} is not accepted."
                 )
 
             if len(normalized_values) == 1:
@@ -145,25 +180,14 @@ def action_not_more_than(max_value: float = 0.0) -> type[argparse.Action]:
     Parameters
     ----------
     max_value : float, optional
-        Maximum accepted value, by default 0.0.
+        Maximum accepted value, by default 0.0. The bound itself is accepted.
 
     Returns
     -------
     type[argparse.Action]
-        Custom action class that enforces the upper bound.
+        Custom action class that enforces the upper bound. A single value is stored
+        as a scalar, several values (``nargs="+"``) as a list.
     """
-
-    def _normalize_values(
-        values: Any,
-    ) -> list[Any]:
-        """Normalize argparse action values to a list."""
-        if values is None:
-            return []
-        if isinstance(values, str):
-            return [values]
-        if isinstance(values, Real):
-            return [values]
-        return list(values)
 
     class CustomActionMoreThan(argparse.Action):
         """
@@ -177,11 +201,29 @@ def action_not_more_than(max_value: float = 0.0) -> type[argparse.Action]:
             values: Any,
             option_string: str | None = None,
         ) -> None:
+            """Check the upper bound and store the value(s) in the namespace.
+
+            Parameters
+            ----------
+            p : argparse.ArgumentParser
+                Parser, used to report an invalid value.
+            args : argparse.Namespace
+                Namespace in which the value is stored under ``self.dest``.
+            values : Any
+                The converted command line value(s).
+            option_string : str | None, optional
+                Option as typed on the command line, used in the error message.
+
+            Raises
+            ------
+            SystemExit
+                Through ``p.error`` if a value is larger than ``max_value``.
+            """
             normalized_values = _normalize_values(values)
 
             if any(value > max_value for value in normalized_values):
                 p.error(
-                    f"Option '{option_string}' takes only values smaller than {max_value}. {normalized_values} is not accepted."
+                    f"Option '{option_string}' takes only values of at most {max_value}. {normalized_values} is not accepted."
                 )
 
             if len(normalized_values) == 1:
@@ -209,20 +251,9 @@ def action_in_range(
     Returns
     -------
     type[argparse.Action]
-        Custom action class that enforces the value range.
+        Custom action class that enforces the closed range ``[min_value, max_value]``.
+        A single value is stored as a scalar, several values as a list.
     """
-
-    def _normalize_values(
-        values: Any,
-    ) -> list[Any]:
-        """Normalize argparse action values to a list."""
-        if values is None:
-            return []
-        if isinstance(values, str):
-            return [values]
-        if isinstance(values, Real):
-            return [values]
-        return list(values)
 
     class CustomActionInRange(argparse.Action):
         """
@@ -236,13 +267,31 @@ def action_in_range(
             values: Any,
             option_string: str | None = None,
         ) -> None:
+            """Check the range and store the value(s) in the namespace.
+
+            Parameters
+            ----------
+            p : argparse.ArgumentParser
+                Parser, used to report an invalid value.
+            args : argparse.Namespace
+                Namespace in which the value is stored under ``self.dest``.
+            values : Any
+                The converted command line value(s).
+            option_string : str | None, optional
+                Option as typed on the command line, used in the error message.
+
+            Raises
+            ------
+            SystemExit
+                Through ``p.error`` if a value is outside ``[min_value, max_value]``.
+            """
             normalized_values = _normalize_values(values)
 
             if any(
                 value < min_value or value > max_value for value in normalized_values
             ):
                 p.error(
-                    f"Option '{option_string}' takes only values between {min_value} and {max_value}. {normalized_values} is not accepted."
+                    f"Option '{option_string}' takes only values from {min_value} to {max_value}, both included. {normalized_values} is not accepted."
                 )
 
             if len(normalized_values) == 1:
@@ -255,9 +304,12 @@ def action_in_range(
     return CustomActionInRange
 
 
-# custom formatter
 class Formatter(argparse.HelpFormatter):  # pragma: no cover
-    """Custom help formatter that preserves raw text blocks."""
+    """Help formatter that appends defaults and keeps help texts marked ``R|`` as is.
+
+    A help string that starts with ``R|`` is not re-wrapped, so that its line breaks
+    (``\\n``) survive. Every option help gets its default value appended.
+    """
 
     def _get_help_string(self, action: argparse.Action) -> str | None:
         """Append default value information to the help string.
@@ -310,9 +362,85 @@ class Formatter(argparse.HelpFormatter):  # pragma: no cover
         return argparse.HelpFormatter._split_lines(self, text, width)
 
 
-# custom parser
+#: Helper algorithms that may be named with ``-a`` together with the run TOML of the
+#: run they belong to, whose ``algorithm`` key names the run algorithm (value). The
+#: helper then runs instead of the run. ``mfda-smoke`` is not listed: it writes into
+#: ``<workdir>/smoke`` of the run directory, which the run TOML defines.
+HELPER_ALGORITHMS: dict[str, str] = {
+    "mfda-jobscript": "markov-chain",
+    "mfda-ncpu": "markov-chain",
+    "mfmc-jobscript": "mfmc-run",
+}
+
+#: Choices of ``--forward-model``.
+FORWARD_MODELS: list[str] = ["dummy", "md"]
+
+#: Algorithms that run a forward model or prepare such a run (``mfda-jobscript`` checks
+#: the settings of a ``markov-chain`` run before it writes the job script).
+#: ``--forward-model`` has no default, because a forgotten
+#: option would silently run the stand-in and produce numbers that look like results.
+FORWARD_MODEL_ALGORITHMS: tuple[str, ...] = (
+    "markov-chain",
+    "mfmc-run",
+    "mfda-smoke",
+    "mfda-jobscript",
+    "mfmc-jobscript",
+)
+
+#: Default ``--workdir`` of the algorithms that do not use ``DEFAULT_WORKDIR``.
+WORKDIR_DEFAULTS: dict[str, str] = {"mfmc-run": ".", "mfmc-jobscript": "."}
+
+#: Default ``--workdir`` of all other algorithms (``markov-chain`` and its helpers).
+DEFAULT_WORKDIR = "./mfda_run"
+
+
+def resolve_run_defaults(
+    p: argparse.ArgumentParser, args: argparse.Namespace
+) -> argparse.Namespace:
+    """Resolve the options of a run that depend on the algorithm.
+
+    The algorithm must be given with ``-a`` or the ``algorithm`` key.
+    ``--forward-model`` is required by the algorithms of `FORWARD_MODEL_ALGORITHMS`.
+    ``--workdir`` defaults to `WORKDIR_DEFAULTS` or `DEFAULT_WORKDIR`. Both are
+    resolved here, after the TOML file is merged, so that the manifest stores the
+    resolved values.
+
+    Parameters
+    ----------
+    p : argparse.ArgumentParser
+        Parser, used to report the error like an invalid command line.
+    args : argparse.Namespace
+        Parsed arguments, changed in place.
+
+    Returns
+    -------
+    argparse.Namespace
+        ``args`` with ``workdir`` set.
+
+    Raises
+    ------
+    SystemExit
+        If no algorithm is given, or the algorithm needs ``--forward-model`` and it
+        is neither on the command line nor in the configuration file.
+    """
+    if args.algorithm is None:
+        p.error("no algorithm: give -a or the 'algorithm' key in the run TOML.")
+    if args.algorithm in FORWARD_MODEL_ALGORITHMS and args.forward_model is None:
+        p.error(
+            f"'{args.algorithm}' needs --forward-model {{{','.join(FORWARD_MODELS)}}} "
+            "(or forward-model in the configuration file). There is no default, "
+            "because 'dummy' only returns stand-in numbers."
+        )
+    if args.workdir is None:
+        args.workdir = WORKDIR_DEFAULTS.get(args.algorithm, DEFAULT_WORKDIR)
+    return args
+
+
 def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
     """Create the MFWater command line parser.
+
+    The parser knows the options of all algorithms (``-a``). Which options an
+    algorithm uses is stated in their help texts; unused options are ignored.
 
     Parameters
     ----------
@@ -371,7 +499,7 @@ def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
         dest="config",
         metavar="CONFIG_FILE",
         default=None,
-        help="R|Configuration file in TOML format. Its keys are the option names (e.g. 'molecules = [1000, 500, 100]', 'orthoboxy = true'). Options in the file override those on the command line.",
+        help="R|Configuration file in TOML format. Its keys are the option names (e.g. 'molecules = [1000, 500, 100]', 'orthoboxy = true'). Options in the file override those on the command line, except that '-a' must not contradict the 'algorithm' key (see README).",
     )
     p.add_argument(
         "-i",
@@ -524,16 +652,16 @@ def parser(name: str = "mfwater", **kwargs: Any) -> argparse.ArgumentParser:
         "--forward-model",
         type=str,
         dest="forward_model",
-        choices=["dummy", "md"],
-        default="dummy",
-        help="R|Forward model of the Markov chain: 'dummy' (cheap stand-in) or 'md' (LAMMPS + TRAVIS + msdiff).",
+        choices=FORWARD_MODELS,
+        default=None,
+        help="R|Forward model: 'dummy' (cheap stand-in for tests, not a result) or 'md' (LAMMPS + TRAVIS + msdiff). Required by 'markov-chain', 'mfmc-run', 'mfda-smoke', 'mfda-jobscript' and 'mfmc-jobscript', no default.",
     )
     p.add_argument(
         "--workdir",
         type=str,
         dest="workdir",
-        default="./mfda_run",
-        help="R|Run directory holding the manifest, the evaluation cache (and MD output) and the results.",
+        default=None,
+        help="R|Run directory holding the manifest, the evaluation cache (and MD output) and the results. If omitted: the current directory '.' for 'mfmc-run' and 'mfmc-jobscript', './mfda_run' for 'markov-chain' and its helpers.",
     )
     p.add_argument(
         "--chains",
@@ -746,6 +874,12 @@ def parse_args(
     The configuration file is read after the first pass over the command line.
     Its options are appended to the command line and parsed again, so they
     override the options given on the command line (as in the AIMD setup tool).
+    The algorithm is the exception: ``-a`` and the ``algorithm`` key must agree,
+    because a silent override could start a run instead of the command meant.
+    A helper of `HELPER_ALGORITHMS` given with ``-a`` is accepted together with
+    the TOML of its run and then runs.
+    Afterwards `resolve_run_defaults` requires ``--forward-model`` where it is
+    used and sets the default ``--workdir``.
 
     Parameters
     ----------
@@ -762,12 +896,15 @@ def parse_args(
     Raises
     ------
     SystemExit
-        If the command line or the configuration file is invalid.
+        If the command line or the configuration file is invalid, or ``-a`` and
+        the ``algorithm`` key name different algorithms (and ``-a`` is not a
+        helper of the one in the file), or ``--forward-model`` is missing where
+        the algorithm needs it, or no algorithm is given.
     """
     args_list = list(sys.argv[1:] if argv is None else argv)
     args = p.parse_args(args_list)
     if args.config is None:
-        return args
+        return resolve_run_defaults(p, args)
 
     try:
         with open(args.config, "rb") as f:
@@ -775,4 +912,16 @@ def parse_args(
     except tomllib.TOMLDecodeError as exc:
         p.error(f"cannot parse configuration file '{args.config}': {exc}")
 
-    return p.parse_args(args_list + config_to_argv(p, options))
+    merged = p.parse_args(args_list + config_to_argv(p, options))
+    # args.algorithm is None unless -a was given, because the default is None
+    if args.algorithm is not None and merged.algorithm != args.algorithm:
+        if HELPER_ALGORITHMS.get(args.algorithm) != merged.algorithm:
+            p.error(
+                f"'-a {args.algorithm}' contradicts algorithm = '{merged.algorithm}' "
+                f"in '{args.config}'. Remove one of them or make them equal. "
+                "Only a helper may be combined with the TOML of its run: "
+                + ", ".join(f"{h} with {r}" for h, r in HELPER_ALGORITHMS.items())
+                + "."
+            )
+        merged.algorithm = args.algorithm
+    return resolve_run_defaults(p, merged)

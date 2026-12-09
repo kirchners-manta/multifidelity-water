@@ -1,4 +1,4 @@
-"""Implementation of the Multifidelity Monte Carlo (MFMC) algorithm."""
+"""Final step of the legacy paper-I MFMC chain: the estimator, its RMSE and gamma."""
 
 from __future__ import annotations
 
@@ -31,8 +31,8 @@ def multifidelity_monte_carlo(args: argparse.Namespace) -> int:
     * ``calibration``: the costs ``computation_time_initial`` of the calibration run, i.e.
       the ones the allocation was based on.
 
-    The result attributes ``mfmc_estimator``, ``mfmc_error`` and ``gamma`` are written to
-    the ``models`` group, as well as ``mfmc_error_calibration_cost`` and
+    The result attributes ``mfmc_estimator``, ``mfmc_error``, ``gamma`` and ``rmse_cost``
+    (the chosen basis) are written to the ``models`` group, as well as ``mfmc_error_calibration_cost`` and
     ``mfmc_error_performance_cost`` for every basis whose costs are available; likewise
     ``gamma_calibration_cost`` and ``gamma_performance_cost`` next to ``gamma`` (the
     value of the chosen basis).
@@ -42,7 +42,7 @@ def multifidelity_monte_carlo(args: argparse.Namespace) -> int:
     args : argparse.Namespace
         The command line arguments, including the input file and algorithm type.
         ``args.rmse_cost`` is ``None`` (use the default ``performance``),
-        ``"performance"`` or ``"calibration"``.
+        ``"performance"`` or ``"calibration"``. The input file is updated in place.
 
     Returns
     -------
@@ -66,7 +66,7 @@ def multifidelity_monte_carlo(args: argparse.Namespace) -> int:
 
     with h5py.File(args.input, "r+") as f:
         models = f["models"]
-        # models have to be sorted by the correlation coefficient
+        # the estimator and alpha are only correct in the order of decreasing rho**2
         ordered_models = models_by_rho(models)
 
         # float32 in the paper-I files; the estimator is computed in float64

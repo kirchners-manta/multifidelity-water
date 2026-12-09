@@ -1,5 +1,17 @@
 """
-Implementation of the chemical model for the MFWater project.
+Chemical model of the paper-I workflow: water simulations with perturbed parameters.
+
+The chemical model maps the parameters of the OPC3 water model (Lennard-Jones
+parameters of the O-O pair and partial charges) and the random seeds to a diffusion
+coefficient from a LAMMPS simulation. Two algorithms work on it:
+
+* ``chemmodel-prep`` draws the perturbed parameters and seeds, stores them in the HDF5
+  input file and writes the LAMMPS input of every evaluation (:func:`chemical_model_prep`).
+* ``chemmodel-post`` reads the diffusion coefficients and simulation costs of the finished
+  evaluations back into the HDF5 file (:func:`chemical_model_post`).
+
+The simulations themselves are run by the user (SLURM script in every evaluation
+directory); units are Angstrom, kcal/mol and the elementary charge in the LAMMPS input.
 """
 
 from __future__ import annotations
@@ -17,8 +29,8 @@ import h5py
 import numpy as np
 import numpy.typing as npt
 
+from .. import constants
 from ..algo_input import check_input_file, model_groups
-from ..argparser import constants
 from ..md.lammps_log import parse_lammps_log
 from ..md.system import calc_box_size, calc_cpus
 from ..msdiff_io import parse_msdiff_d_raw
@@ -49,12 +61,14 @@ def chemical_model_prep(args: argparse.Namespace) -> int:
     args : argparse.Namespace
         The command line arguments. ``args.seed`` seeds the random number generator (a
         random seed is drawn and printed if ``None``), ``args.models_dir`` is the
-        directory of the evaluations (default ``models``).
+        directory of the evaluations (default ``models``), ``args.params`` selects the
+        perturbed parameters (``lj``, ``q`` or ``lj-q``; the others keep their OPC3
+        value) and ``args.orthoboxy`` the box shape.
 
     Returns
     -------
     int
-        The exit code of the function, by default 0.
+        Exit code, ``0`` for success.
 
     Raises
     ------
@@ -89,11 +103,12 @@ def chemical_model_prep(args: argparse.Namespace) -> int:
     rng = np.random.default_rng(seed)
     print(f"Random seed: {seed}")
 
-    # check which parameters to perturb and determine noise on the parameters
+    # a parameter that is not perturbed gets zero noise and keeps its OPC3 value
     noise_lj = constants.NOISE_LJPARAMS if args.params in ["lj", "lj-q"] else 0.0
     noise_q = constants.NOISE_CHARGES if args.params in ["q", "lj-q"] else 0.0
 
-    # the maximum is the number of evaluations of the last model
+    # all models share the first samples, so the model with the most evaluations
+    # (the coarsest one) sets the number of samples to draw
     n_evals = max(evals.values())
 
     with h5py.File(args.input, "r+") as f:
@@ -119,7 +134,7 @@ def chemical_model_prep(args: argparse.Namespace) -> int:
             ),
         )
 
-    # The input file is closed here: setup_lammps_input opens it itself.
+    # The input file is closed here because setup_lammps_input opens it itself.
     setup_lammps_input(args.input, args.orthoboxy, models_dir=models_dir)
 
     print("Chemical model preparation done.")
@@ -202,27 +217,32 @@ def chemical_model_post(args: argparse.Namespace) -> int:
 
     For every evaluation the diffusion coefficient is read from ``msd/msdiff_out.csv`` and
     the cost (wall time times MPI ranks, core-seconds) from ``simout/log.lammps``. The
-    parameters recorded in the log must equal the stored ones.
+    parameters recorded in the log must equal the stored ones, which guards against
+    results of another sampling being read into this file. The diffusion coefficients
+    (unit 1e-12 m^2/s, as written by msdiff) are stored per model as ``diffusion_coeff``,
+    and the mean cost per evaluation as the attribute ``computation_time``.
 
     Parameters
     ----------
     args : argparse.Namespace
-        The command line arguments. ``args.models_dir`` is the directory of the
-        evaluations (default ``models``).
+        The command line arguments. ``args.input`` is the HDF5 input file and
+        ``args.models_dir`` the directory of the evaluations (default ``models``).
 
     Returns
     -------
     int
-        The exit code of the program, by default 0.
+        Exit code, ``0`` for success.
 
     Raises
     ------
     RuntimeError
         If a LAMMPS log is incomplete (see
-        :func:`mfwater.md.lammps_log.parse_lammps_log`) or an existing ``diffusion_coeff``
-        dataset has a different length.
+        :func:`mfwater.md.lammps_log.parse_lammps_log`), an ``msdiff_out.csv`` is
+        malformed, or an existing ``diffusion_coeff`` dataset has a different length.
     ValueError
         If the parameters used in a simulation differ from the stored ones.
+    FileNotFoundError
+        If the models directory does not exist.
     """
     models_dir = Path(getattr(args, "models_dir", "models"))
     check_input_file(args.input, args.algorithm, models_dir=models_dir)
@@ -273,8 +293,7 @@ def chemical_model_post(args: argparse.Namespace) -> int:
                 comptimes.append(parse_lammps_log(logpath).cpu_time_s)
 
             mod.attrs["computation_time"] = np.mean(comptimes)
-            # add the diffusion coefficient to the model if it is not already present,
-            # otherwise update it
+            # a repeated run overwrites the values but may not change their number
             if "diffusion_coeff" not in mod:
                 mod.create_dataset(
                     "diffusion_coeff", data=np.array(diffusion_coeffs, dtype=np.float32)
@@ -303,12 +322,17 @@ def sampl_lj_params(
     """
     Generate random samples for the Lennard-Jones parameters from a Gaussian distribution.
 
+    The samples are normally distributed around the OPC3 values of the O-O pair
+    (``OPC3_EPSILON_OO`` in kcal/mol and ``OPC3_SIGMA_OO`` in Angstrom).
+
     Parameters
     ----------
     ar : numpy.ndarray
-        The array to fill with random samples, shape ``(2, n)``.
+        The array to fill with random samples, shape ``(2, n)``. It is filled in place
+        and returned.
     noise : float
-        The amount of noise to add to the samples in multiples of the mean value.
+        Standard deviation of the Gaussian in multiples of the mean value (relative
+        width); ``0`` returns the OPC3 values.
     rng : numpy.random.Generator, optional
         Random number generator; a new unseeded one is created if ``None``.
 
@@ -350,9 +374,11 @@ def sampl_partial_charges(
     Parameters
     ----------
     ar : numpy.ndarray
-        The array to fill with random samples, shape ``(2, n)``.
+        The array to fill with random samples, shape ``(2, n)``. It is filled in place
+        and returned.
     noise : float
-        The amount of noise to add to the samples in multiples of the mean value.
+        Standard deviation of the Gaussian in multiples of the absolute mean value
+        (relative width); ``0`` returns the OPC3 charges.
     rng : numpy.random.Generator, optional
         Random number generator; a new unseeded one is created if ``None``.
 
@@ -466,14 +492,21 @@ def _run_external(
 
 
 def setup_lammps_input(
-    input: str | Path, orthoboxy: bool, models_dir: str | Path = "models"
+    input_file: str | Path, orthoboxy: bool, models_dir: str | Path = "models"
 ) -> None:
     """
-    Setup the LAMMPS input files for the MD simulation.
+    Set up the LAMMPS input files for the MD simulation.
+
+    For every model ``name`` and evaluation ``j`` the directory
+    ``<models_dir>/<name>/eval_<j>/siminp`` is created. It receives the LAMMPS data file
+    (built by ``fftool`` and ``packmol`` with the packmol seed of the sample), the LAMMPS
+    input with the sampled Lennard-Jones parameters, charges and velocity seed, and the
+    SLURM run script with the number of cores for the model size. The sampled parameters
+    and seeds are read from the HDF5 file, so ``chemmodel-prep`` must have stored them.
 
     Parameters
     ----------
-    input : str | Path
+    input_file : str | Path
         The path to the hdf5 input file.
     orthoboxy : bool
         Whether to use OrthoBoXY-shaped boxes for the models.
@@ -489,12 +522,11 @@ def setup_lammps_input(
     """
     _check_external_software()
 
-    # get directory of the data files
     data_dir = Path(__file__).parent / "data"
 
     head_dir = Path(models_dir)
 
-    with h5py.File(input, "r") as f:
+    with h5py.File(input_file, "r") as f:
         model_items = model_groups(f["models"])
         specs = [
             (name, int(mod.attrs["n_molecules"]), int(mod.attrs["n_evals"]))
@@ -515,7 +547,7 @@ def setup_lammps_input(
 
         # TODO: reuse the shared box builder of mfwater.md.pipeline (MDForwardModel.
         # _build_box) once it is available as a function; it is a private method of the
-        # MD pipeline and the package md/ is not changed from here.
+        # MD pipeline.
         lx, ly, lz = calc_box_size(n, orthoboxy_shape=orthoboxy)
         box = f"{lx:.6f},{ly:.6f},{lz:.6f}"
 
@@ -535,7 +567,9 @@ def setup_lammps_input(
 
             _run_external(["fftool", str(n), "opc3.zmat", "--box", box], sim_dir)
 
-            # insert the box margin and the random seed into the packmol input file
+            # Keep the molecules 0.5 Angstrom away from the box faces, so that molecules
+            # on opposite faces do not overlap through the periodic boundary, and set
+            # the packmol seed of this sample.
             pack = sim_dir / "pack.inp"
             packinp = pack.read_text(encoding="utf-8").splitlines(keepends=True)
             for k, line in enumerate(packinp):
@@ -553,7 +587,8 @@ def setup_lammps_input(
                 ["fftool", str(n), "opc3.zmat", "--box", box, "--lmp"], sim_dir
             )
 
-            # remove the intermediate files that were created in this fresh directory
+            # only data.lmp (the final structure) is needed; the intermediate files are
+            # removed (the directory is fresh, so these are all ours)
             for tmp in (
                 "opc3.zmat",
                 "opc3.ff",

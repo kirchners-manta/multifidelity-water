@@ -1,4 +1,9 @@
-"""Settings of an ``mfmc-run``: one validated, frozen description of the run."""
+"""Settings of an ``mfmc-run``: one validated, frozen description of the run.
+
+:func:`build_config` turns the parsed command line (with the merged run TOML) into a
+:class:`MFMCRunConfig`, which checks every setting once, so that the later phases of
+the run can rely on them.
+"""
 
 from __future__ import annotations
 
@@ -11,7 +16,7 @@ from pathlib import Path
 import h5py
 
 from ..algo_input import model_groups
-from ..algo_mfda.markov_chain import as_int_list
+from ..algo_mfda.arguments import as_int_list
 from ..md.system import calc_cpus
 
 
@@ -26,7 +31,8 @@ def budget_label(budget: float) -> str:
     Returns
     -------
     str
-        ``"100000"`` for ``1e5``; ``repr`` for non-integer budgets.
+        ``"100000"`` for ``1e5``; ``repr`` for non-integer budgets. Used in the names
+        ``performance_<label>.hdf5``.
     """
     return str(int(budget)) if float(budget).is_integer() else repr(float(budget))
 
@@ -78,6 +84,10 @@ class MFMCRunConfig:
         Calibration evaluations ``m`` per model (the same for all models).
     budgets : tuple[float, ...]
         Budgets in core-seconds (the unit of the cost ``w``), distinct, positive.
+    forward_model : str
+        ``md`` or ``dummy`` (correlated dummy, for dry runs).
+    workdir : Path
+        Run directory.
     params : str
         ``lj``, ``q`` or ``lj-q``: which parameters are perturbed.
     orthoboxy : bool
@@ -104,10 +114,6 @@ class MFMCRunConfig:
     replay_use_oms_allocation : bool
         Use model set and ``n_evals`` of the replayed ``oms`` files instead of the
         computed allocation (error if they differ and this is False).
-    workdir : Path
-        Run directory.
-    forward_model : str
-        ``md`` or ``dummy`` (correlated dummy, for dry runs).
     rmse_cost : str
         Cost basis of ``mfmc_error`` and ``gamma``: ``calibration`` or ``performance``.
     lammps_cmd : str
@@ -123,6 +129,8 @@ class MFMCRunConfig:
     molecules: tuple[int, ...]
     evals: int
     budgets: tuple[float, ...]
+    forward_model: str
+    workdir: Path
     params: str = "lj"
     orthoboxy: bool = False
     protocol: str = "paper1"
@@ -134,8 +142,6 @@ class MFMCRunConfig:
     replay_from: Path | None = None
     replay_performance_from: dict[float, Path] = field(default_factory=dict)
     replay_use_oms_allocation: bool = False
-    workdir: Path = Path("./mfmc_run")
-    forward_model: str = "dummy"
     rmse_cost: str = "calibration"
     lammps_cmd: str = "mpirun -np {ncpu} lmp -i {input}"
     msdiff_cmd: str = "msdiff"
@@ -231,7 +237,13 @@ def _read_calibration_header(path: Path) -> tuple[list[int], int]:
     molecules : list[int]
         Molecules per model, descending.
     evals : int
-        Evaluations per model.
+        Evaluations of the first model (all models of a calibration have the same
+        number).
+
+    Raises
+    ------
+    RuntimeError
+        If the file has no model group or a model lacks ``n_molecules``.
     """
     with h5py.File(path, "r") as f:
         items = model_groups(f["models"])
@@ -245,7 +257,9 @@ def build_config(args: argparse.Namespace) -> MFMCRunConfig:
 
     ``--molecules`` and ``--evals`` may be omitted if ``--calibration-from`` or
     ``--replay-from`` is given; they are then read from that file (and must match
-    if both are given).
+    if both are given). The number of cores ``total_cpus`` is, in this order,
+    ``--total-cpus``, the environment variable ``SLURM_NTASKS``, or the ranks of the
+    largest system (one evaluation at a time).
 
     Parameters
     ----------
@@ -260,7 +274,9 @@ def build_config(args: argparse.Namespace) -> MFMCRunConfig:
     Raises
     ------
     ValueError
-        If a setting is missing or invalid.
+        If a setting is missing or invalid, or a replay file does not exist.
+    RuntimeError
+        If a calibration or replay file has no model group.
     """
     molecules = as_int_list(args.n_molecules)
     evals_list = as_int_list(args.n_evals)

@@ -1,5 +1,14 @@
 """MD forward model: fftool/packmol, LAMMPS, TRAVIS and msdiff for one evaluation.
 
+Technical side. :class:`MDForwardModel` implements one pass through the loop
+over the replicas of the SI algorithm ``ForwardModelEval``, that is, one
+simulation: it sets up the box and the interaction
+potential for ``N`` molecules and the parameters ``theta`` (fftool, packmol,
+LAMMPS input), runs the simulation (LAMMPS), computes the mean squared
+displacement (TRAVIS) and obtains the diffusion coefficient from a linear
+regression (msdiff). The rest of the module handles files, external programs
+and the restart of an interrupted simulation.
+
 External programs ``fftool``, ``packmol``, ``mpirun``/``lmp``, ``travis`` and
 ``msdiff`` must be in ``PATH``. On Marvin, load LAMMPS first with
 ``module load LAMMPS/23Jun2022-foss-2022a-kokkos``.
@@ -36,7 +45,7 @@ from typing import Any
 import numpy as np
 
 from ..msdiff_io import parse_msdiff_d_raw
-from .forward_model import (
+from .keys import (
     derive_seeds,
     evaluation_key,
     key_hash,
@@ -366,10 +375,9 @@ def select_restart_file(
     a job killed while writing it, is therefore smaller than its predecessor.
     This is a heuristic, not a validity check of the content.
 
-    UNVERIFIED: that the sizes are constant between the equilibration and the
-    production restart files (e.g. extra fix state in the NPT stage). If a real
-    run shows otherwise, adapt only this function (e.g. compare within a
-    stage, or allow a relative tolerance).
+    Not verified: that the sizes are constant between the equilibration and
+    the production restart files. If a real run shows otherwise, adapt only
+    this function (e.g. compare within a stage, or allow a relative tolerance).
 
     Rules: the newest file is accepted only if its size equals that of the
     next-older candidate, otherwise it is skipped and the next-older one is
@@ -461,6 +469,11 @@ def _set_answers(lines: list[str], prompt: str, answer: str) -> int:
     -------
     int
         Number of replaced answers.
+
+    Raises
+    ------
+    ValueError
+        If a matching prompt is the last line, so that no answer line follows.
     """
     n = 0
     for i, line in enumerate(lines):
@@ -628,17 +641,22 @@ def parse_msdiff_output(path: Path) -> float:
 class MDForwardModel:
     """Forward model running one MD simulation per evaluation.
 
+    This is one pass through the loop over the replicas of
+    ``ForwardModelEval`` (SI): a call returns the diffusion coefficient
+    ``D^(r)`` of one simulation. The mean over the replicas is formed by
+    :class:`mfwater.md.replicas.ReplicatedForwardModel`; storing the value is
+    the task of :class:`mfwater.md.cache.CachedForwardModel`.
+
     fftool, packmol, LAMMPS (via ``lammps_cmd``), TRAVIS and msdiff must be in
     ``PATH`` (on Marvin: ``module load LAMMPS/23Jun2022-foss-2022a-kokkos``).
-    The TRAVIS input is the user's template
+    The TRAVIS input is the paper-I template
     ``algo_chemical_model/data/travis_input_msd.txt`` (fixed cell, 1000 fs
-    between frames, atom ``#2`` = molecular center of mass, confirmed by the
-    user). MFDA writes a patched copy into ``msd/`` that reads
-    the frames and correlation depth of the protocol; the shared template is not
-    modified. Run lengths, dump interval and the TRAVIS settings are those of
-    the :class:`~mfwater.md.protocol.MDProtocol` (default ``"mfda"``: 250 ps
-    equilibration + 1 ns production, 1000 frames, depth 300 = 30 %). The
-    TRAVIS inputs are the shared paper-I templates in both cases.
+    between frames, atom ``#2`` = molecular center of mass). A patched copy is
+    written into ``msd/`` that reads the frames and correlation depth of the
+    protocol; the shared template is not modified. Run lengths, dump interval
+    and the TRAVIS settings are those of the
+    :class:`~mfwater.md.protocol.MDProtocol` (default ``"mfda"``: 250 ps
+    equilibration + 1 ns production, 1000 frames, depth 300 = 30 %).
 
     Parameters
     ----------
@@ -672,7 +690,6 @@ class MDForwardModel:
         attempt. By default a failure is only recorded (``cost_error``): the
         cost is a by-product and must not kill a long MFDA evaluation. MFMC
         needs the cost, so its callers set this to True.
-
     ncpu : Callable[[int], int] | Mapping[int, int] | None, optional
         Number of MPI ranks per evaluation as a function (or table) of the
         number of molecules. Default None: :func:`~mfwater.md.system.calc_cpus`.
@@ -685,13 +702,13 @@ class MDForwardModel:
     Raises
     ------
     ValueError
-        If ``protocol`` is unknown.
+        If ``protocol`` is an unknown name, or a protocol object that uses a
+        registered name with other settings.
 
     Attributes
     ----------
     protocol : MDProtocol
         The resolved protocol.
-    ----------
     last_attempt_dir : Path | None
         Attempt directory of the most recent call (the last one used).
     last_attempt_dirs : list[Path]
@@ -714,6 +731,10 @@ class MDForwardModel:
         ncpu: Callable[[int], int] | Mapping[int, int] | None = None,
         msdiff_cmd: str = "msdiff",
     ) -> None:
+        """Store the settings; no program is run and no directory is created.
+
+        Parameters and exceptions are described in the class docstring.
+        """
         self.work_dir_root = Path(work_dir_root)
         self.protocol = get_protocol(protocol)
         self.orthoboxy = orthoboxy
@@ -760,13 +781,26 @@ class MDForwardModel:
         return self.ncpu(n_molecules)
 
     def _required_programs(self) -> list[str]:
-        """Return the executables needed for one evaluation."""
+        """Return the executables needed for one evaluation.
+
+        Returns
+        -------
+        list[str]
+            fftool, packmol, the first word of ``lammps_cmd``, travis and the
+            msdiff command.
+        """
         lammps_exe = shlex.split(self.lammps_cmd)[0]
         return ["fftool", "packmol", lammps_exe, "travis", self.msdiff_cmd]
 
     @property
     def msdiff_version(self) -> str:
-        """Return the msdiff version (queried once per model object)."""
+        """Return the msdiff version (queried once per model object).
+
+        Returns
+        -------
+        str
+            Result of :func:`query_msdiff_version` for ``msdiff_cmd``.
+        """
         if self._msdiff_version is None:
             self._msdiff_version = query_msdiff_version(self.msdiff_cmd)
         return self._msdiff_version
@@ -937,6 +971,13 @@ class MDForwardModel:
         seeds: tuple[int, int] | None = None,
     ) -> float:
         """Run the MD pipeline and return the diffusion coefficient.
+
+        The steps are those inside the loop of ``ForwardModelEval`` (SI): build the box and
+        write the LAMMPS input with the parameters ``theta``, run LAMMPS, then
+        compute the mean squared displacement with TRAVIS and the diffusion
+        coefficient with msdiff. If the newest attempt of this evaluation was
+        interrupted and left a usable restart file, the simulation is continued
+        from it instead of being started again.
 
         Parameters
         ----------

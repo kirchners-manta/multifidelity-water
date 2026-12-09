@@ -4,21 +4,25 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
+from typing import Any
 
 import h5py
 import numpy as np
 import pytest
 
 from mfwater.algo_mfda import run_manager
-from mfwater.algo_mfda.forward_model import DummyForwardModel
-from mfwater.algo_mfda.markov_chain import build_config
+from mfwater.algo_mfda.arguments import build_config
 from mfwater.algo_mfda.run_manager import markov_chain_eval, mfda_smoke
 from mfwater.argparser import parser
+from mfwater.md.dummy import DummyForwardModel
 
 BASE = [
     "-a",
     "markov-chain",
+    "--forward-model",
+    "dummy",
     "--models",
     "3",
     "--molecules",
@@ -204,7 +208,7 @@ def test_dirty_tree_warns(
 ) -> None:
     wd = tmp_path / "run"
     markov_chain_eval(make_args(wd))
-    monkeypatch.setattr(run_manager, "_git_dirty", lambda: True)
+    monkeypatch.setattr(run_manager, "git_dirty", lambda: True)
     capsys.readouterr()
     run_manager.prepare_run(make_args(wd, "-o", "other.hdf5"))
     assert "Warning: the package source has uncommitted changes" in (
@@ -253,6 +257,39 @@ def test_restart_without_seed_uses_manifest_seed(tmp_path: Path) -> None:
     seed = json.loads((wd / "manifest.json").read_text())["seed"]
     _, settings, restart = run_manager.prepare_run(args)
     assert restart and settings["seed"] == seed
+
+
+def test_chain_file_ignores_leftover_of_same_process_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A leftover temporary file of a dead process with our id does not block us."""
+    monkeypatch.setattr(os, "getpid", lambda: 4242)
+    wd = tmp_path / "run"
+    wd.mkdir()
+    leftover = wd / ".chain_000.4242.tmp.hdf5"
+    leftover.write_text("garbage")
+    assert markov_chain_eval(make_args(wd)) == 0
+    assert (wd / "chain_000.hdf5").exists()
+    assert leftover.read_text() == "garbage"
+    assert [p.name for p in wd.glob(".chain_*")] == [leftover.name]
+
+
+def test_write_manifest_ignores_leftover_of_same_process_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A leftover temporary file of a dead process with our id does not block us."""
+    monkeypatch.setattr(os, "getpid", lambda: 4242)
+    leftover = tmp_path / ".manifest.json.4242.tmp"
+    leftover.write_text("garbage")
+    path = tmp_path / "manifest.json"
+    run_manager.write_manifest(path, {"seed": 1})
+    assert json.loads(path.read_text()) == {"seed": 1}
+    with pytest.raises(FileExistsError):
+        run_manager.write_manifest(path, {"seed": 2})
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        ".manifest.json.4242.tmp",
+        "manifest.json",
+    ]
 
 
 def test_two_chains(tmp_path: Path) -> None:
@@ -320,7 +357,16 @@ def test_ncpu_counts_the_replicas(
 
 def test_smoke(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     args = parser().parse_args(
-        ["-a", "mfda-smoke", "--molecules", "32", "--workdir", str(tmp_path)]
+        [
+            "-a",
+            "mfda-smoke",
+            "--forward-model",
+            "dummy",
+            "--molecules",
+            "32",
+            "--workdir",
+            str(tmp_path),
+        ]
     )
     assert mfda_smoke(args) == 0
     assert "D = " in capsys.readouterr().out
@@ -383,13 +429,37 @@ def test_restart_refused_if_resolved_correction_differs(tmp_path: Path) -> None:
         run_manager.prepare_run(make_args(wd, "-o", "other.hdf5"))
 
 
+def test_restart_accepts_rounding_of_resolved_correction_and_uses_stored(
+    tmp_path: Path,
+) -> None:
+    """A difference in the last bit is no reason to refuse; the stored values win."""
+    wd = tmp_path / "run"
+    _, first, _ = run_manager.prepare_run(make_args(wd))
+    shifted = [c * (1 + 1e-12) for c in first["fs_corrections"]]
+    _edit_manifest(wd, fs_corrections=shifted)
+    _, settings, restart = run_manager.prepare_run(make_args(wd, "-o", "other.hdf5"))
+    assert restart
+    assert settings["fs_corrections"] == shifted
+    assert run_manager.config_from_settings(settings).fs_corrections == tuple(shifted)
+
+
+def test_restart_refuses_correction_list_of_other_length(tmp_path: Path) -> None:
+    wd = tmp_path / "run"
+    _, first, _ = run_manager.prepare_run(make_args(wd))
+    _edit_manifest(wd, fs_corrections=first["fs_corrections"][:2])
+    with pytest.raises(ValueError, match="fs_corrections"):
+        run_manager.prepare_run(make_args(wd, "-o", "other.hdf5"))
+
+
 def test_missing_likelihood_options_are_errors(tmp_path: Path) -> None:
     base = ["--molecules", "64", "32"]
     with pytest.raises(ValueError, match="--likelihood-widths is required"):
         build_config(parser().parse_args(base + ["--fs-correction", "none"]))
     with pytest.raises(ValueError, match="--fs-correction is required"):
         build_config(parser().parse_args(base + ["--likelihood-widths", "0", "0"]))
-    with pytest.raises(ValueError, match="Expected 2 values for likelihood_widths"):
+    with pytest.raises(
+        ValueError, match="--likelihood-widths needs one value per level"
+    ):
         build_config(
             parser().parse_args(
                 base + ["--likelihood-widths", "0", "--fs-correction", "none"]
@@ -402,9 +472,60 @@ def test_toml_options(tmp_path: Path) -> None:
 
     cfg = tmp_path / "run.toml"
     cfg.write_text(
-        'molecules = [64, 32]\nlikelihood-widths = [0.0, 0.05]\nfs-correction = "none"\n'
+        'forward-model = "dummy"\nmolecules = [64, 32]\nlikelihood-widths = [0.0, 0.05]\nfs-correction = "none"\n'
     )
     args = parse_args(parser(), ["-a", "markov-chain", "-c", str(cfg)])
     config = build_config(args)
     assert config.likelihood_widths == (0.0, 0.05)
     assert config.fs_corrections == (0.0, 0.0)
+
+
+def test_write_manifest_leaves_no_temporary_file_on_error(tmp_path: Path) -> None:
+    """A manifest that cannot be serialised leaves neither a target nor a temporary file."""
+    with pytest.raises(TypeError):
+        run_manager.write_manifest(tmp_path / "manifest.json", {"a": {1, 2}})
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_chain_file_leaves_no_temporary_file_on_write_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failing ``write_results`` leaves no temporary chain file; the error propagates."""
+
+    def failing_write_results(path: Path, *args: object, **kwargs: object) -> None:
+        Path(path).write_bytes(b"partial")
+        raise OSError("simulated write error")
+
+    monkeypatch.setattr(run_manager, "write_results", failing_write_results)
+    wd = tmp_path / "run"
+    wd.mkdir()
+    settings = run_manager.build_settings(make_args(wd), 1)
+    with pytest.raises(OSError, match="simulated write error"):
+        run_manager._run_one_chain(0, settings, str(wd))
+    assert not any(
+        p.name.endswith(".tmp.hdf5") or ".tmp" in p.name for p in wd.iterdir()
+    )
+
+
+def test_simultaneous_first_start_continues_as_restart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The slower of two fresh jobs reads the manifest of the faster one."""
+    wd = tmp_path / "run"
+    faster = run_manager.build_settings(make_args(wd, "--seed", "123"), 123)
+    write_manifest = run_manager.write_manifest
+
+    def write_after_faster_job(path: Path, settings: dict[str, Any]) -> None:
+        # the faster job writes its manifest between our exists-check and our write
+        write_manifest(path, faster)
+        write_manifest(path, settings)
+
+    monkeypatch.setattr(run_manager, "write_manifest", write_after_faster_job)
+    args = parser().parse_args(
+        [*(a for a in BASE if a not in ("--seed", "7")), "--workdir", str(wd)]
+    )
+    _, settings, restart = run_manager.prepare_run(args)
+    assert restart
+    assert settings["seed"] == 123
+    assert settings["fs_corrections"] == faster["fs_corrections"]  # the stored ones
+    assert json.loads((wd / "manifest.json").read_text())["seed"] == 123

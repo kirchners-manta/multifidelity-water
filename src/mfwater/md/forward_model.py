@@ -1,281 +1,62 @@
-"""Forward models for the multifidelity MCMC algorithm.
+"""Interface between the sampling algorithm and the forward model.
 
-A forward model maps a number of molecules ``N`` and a parameter vector
+Engine. This module is everything the multifidelity sampler
+(:mod:`mfwater.algo_mfda.engine`) knows about the forward model: a callable
+that maps a number of molecules ``N`` and a parameter vector
 ``theta = (epsilon_OO, sigma_OO, q_O)`` (kcal/mol, Angstrom, e) to the
-diffusion coefficient ``D`` in units of 1e-9 m^2/s.
+self-diffusion coefficient ``D_N(theta)`` in units of 1e-9 m^2/s. It
+corresponds to the algorithm ``ForwardModelEval`` of the SI.
 
-The real forward model is stochastic (MD). To make evaluations reproducible
-and cacheable, every evaluation is identified by a key built from ``N`` and the
-exact float64 values of ``theta``. Random seeds of the forward model are derived
-from a hash of this key, so they never touch the random number generator of the
-sampling algorithm.
+The SI writes ``vartheta`` for the parameter vector that is passed to the
+forward model, which can be a sample or a proposal; the argument of the code
+is called ``theta``.
 
-Key compatibility: for the default protocol ``"mfda"`` without explicit seeds
-the key is the 4-tuple ``(N, hex(eps), hex(sigma), hex(q_O))`` of the first MFDA
-version. Hash, derived seeds and cache directory names of existing MFDA runs
-depend on it and must never change (``test/test_md/test_mfda_regression.py``).
-Every other combination uses the extended key
-``(N, hex..., protocol, orthoboxy, seeds | None)``.
+The sampler relies on one property of the callable: a repeated call with the
+same ``(N, theta)`` returns the same value. The SI states this as:
+``D_N(vartheta)`` "is computed only once per chain and reused whenever it is
+needed again". How this is achieved is not visible here. The implementations
+live on the technical side:
 
-Replicas: several independent evaluations of the same ``(N, theta)`` differ only
-in their seeds. Replica 0 is the evaluation described above; replica ``r >= 1``
-uses explicit seeds from :func:`replica_seeds` and therefore an extended key.
+* :class:`mfwater.md.pipeline.MDForwardModel` runs one molecular dynamics
+  simulation and its analysis (one pass through the loop over the replicas
+  of ``ForwardModelEval``).
+* :class:`mfwater.md.cache.CachedForwardModel` stores every result on disk and
+  returns the stored value on a repeated call.
+* :class:`mfwater.md.replicas.ReplicatedForwardModel` returns the mean over
+  the ``R_l`` replicas of a level, that is, independent simulations of the
+  same ``(N, theta)`` (the loop and the last step of ``ForwardModelEval``).
+* :class:`mfwater.md.dummy.DummyForwardModel` is a cheap stand-in for tests.
 """
 
 from __future__ import annotations
 
-import hashlib
-from typing import Any, Protocol
+from typing import Protocol
 
 import numpy as np
 
-from ..argparser import constants
-
-#: Largest seed accepted by LAMMPS/packmol (signed 32 bit integer).
-MAX_SEED = 2**31 - 1
-
-#: Name of the protocol whose keys keep the original 4-tuple form.
-LEGACY_PROTOCOL = "mfda"
-
-#: Identifier of one evaluation: 4-tuple (legacy) or extended 7-tuple.
-EvaluationKey = tuple[Any, ...]
-
 
 class ForwardModel(Protocol):
-    """Callable interface of all forward models.
+    """Callable interface of all forward models (SI: ``ForwardModelEval``).
 
-    The algorithm only relies on this protocol. Caching is done by a wrapper
-    (see :class:`mfwater.md.cache.CachedForwardModel`).
+    The sampling algorithm only relies on this protocol. Any callable with
+    this signature can be passed to the sampler, also a plain function.
     """
 
     # positional-only, so that plain functions with other parameter names also match
     def __call__(self, n_molecules: int, theta: np.ndarray, /) -> float:
-        """Evaluate the forward model.
+        """Return the diffusion coefficient ``D_N(theta)``.
 
         Parameters
         ----------
         n_molecules : int
-            Number of molecules in the system.
+            Number of molecules ``N`` in the system.
         theta : np.ndarray
-            Parameters ``(epsilon_OO, sigma_OO, q_O)``.
+            Parameters ``(epsilon_OO, sigma_OO, q_O)`` in kcal/mol, Angstrom, e.
 
         Returns
         -------
         float
-            Diffusion coefficient in 1e-9 m^2/s.
+            Diffusion coefficient in 1e-9 m^2/s. The same ``(N, theta)`` must
+            always give the same value.
         """
         ...  # pragma: no cover
-
-
-def evaluation_key(
-    n_molecules: int,
-    theta: np.ndarray,
-    protocol: str = LEGACY_PROTOCOL,
-    orthoboxy: bool = False,
-    seeds: tuple[int, int] | None = None,
-) -> EvaluationKey:
-    """Build the exact identifier of one forward evaluation.
-
-    ``float.hex()`` is used because it is an exact float64 round trip, unlike
-    decimal formatting.
-
-    For ``protocol == "mfda"`` without explicit ``seeds`` the key is the
-    original 4-tuple; ``orthoboxy`` is then *not* part of it (the box shape of
-    MFDA results is checked against ``result.json`` instead). Otherwise the key
-    is ``(n, hex(epsilon), hex(sigma), hex(q_O), protocol, orthoboxy, seeds)``.
-
-    Parameters
-    ----------
-    n_molecules : int
-        Number of molecules.
-    theta : np.ndarray
-        Parameters ``(epsilon_OO, sigma_OO, q_O)``.
-    protocol : str, optional
-        Name of the MD protocol.
-    orthoboxy : bool, optional
-        Whether the box is an OrthoBoXY box (tetragonal).
-    seeds : tuple[int, int] | None, optional
-        Explicit ``(packmol_seed, velocity_seed)``; None derives them from the
-        key (:func:`derive_seeds`).
-
-    Returns
-    -------
-    tuple
-        The evaluation key.
-
-    """
-    eps, sig, q = (float(x) for x in theta)
-    base = (int(n_molecules), eps.hex(), sig.hex(), q.hex())
-    if protocol == LEGACY_PROTOCOL and seeds is None:
-        return base
-    return (*base, protocol, bool(orthoboxy), seeds)
-
-
-def _full_digest(key: EvaluationKey) -> str:
-    """Return the full SHA-256 hex digest of ``repr(key)``.
-
-    Parameters
-    ----------
-    key : tuple
-        Key from :func:`evaluation_key`.
-
-    Returns
-    -------
-    str
-        64 hex characters.
-    """
-    return hashlib.sha256(repr(key).encode("utf-8")).hexdigest()
-
-
-def key_hash(key: EvaluationKey) -> str:
-    """Return the short, stable hash of an evaluation key.
-
-    Parameters
-    ----------
-    key : tuple
-        Key from :func:`evaluation_key`.
-
-    Returns
-    -------
-    str
-        First 16 hex characters of the SHA-256 digest of ``repr(key)``.
-    """
-    return _full_digest(key)[:16]
-
-
-def derive_seeds(key: EvaluationKey) -> tuple[int, int]:
-    """Derive the MD seeds from the full hash of an evaluation key.
-
-    Explicit seeds stored in an extended key are returned unchanged.
-
-    Parameters
-    ----------
-    key : tuple
-        Key from :func:`evaluation_key`.
-
-    Returns
-    -------
-    tuple[int, int]
-        ``(packmol_seed, velocity_seed)``, both in ``[1, 2**31 - 1]``.
-    """
-    if len(key) == 7 and key[6] is not None:
-        return key[6]
-    return _seeds_from_digest(_full_digest(key))
-
-
-def _seeds_from_digest(digest: str) -> tuple[int, int]:
-    """Map a SHA-256 hex digest to two MD seeds.
-
-    Parameters
-    ----------
-    digest : str
-        64 hex characters.
-
-    Returns
-    -------
-    tuple[int, int]
-        ``(packmol_seed, velocity_seed)``, both in ``[1, 2**31 - 1]``.
-    """
-    # Two independent 64-bit slices of the digest; the modulo maps to [0, MAX-1]
-    # and the +1 excludes 0, which some codes treat as "random seed".
-    packmol = int(digest[16:32], 16) % MAX_SEED + 1
-    velocity = int(digest[32:48], 16) % MAX_SEED + 1
-    return packmol, velocity
-
-
-def replica_seeds(key: EvaluationKey, replica: int) -> tuple[int, int] | None:
-    """Return the explicit MD seeds of one replica of an evaluation.
-
-    Replicas are independent evaluations of the same ``(N, theta)``. Replica 0
-    is the evaluation without replicas: it has no explicit seeds, so its key,
-    cache directory and derived seeds are those of ``key``. Every further
-    replica gets seeds from the hash of ``(*key, "replica", replica)``, which
-    are passed on as explicit seeds and so become part of an extended key.
-
-    Parameters
-    ----------
-    key : tuple
-        Key of the evaluation without explicit seeds (replica 0), from
-        :func:`evaluation_key`.
-    replica : int
-        Index of the replica, ``>= 0``.
-
-    Returns
-    -------
-    tuple[int, int] | None
-        ``(packmol_seed, velocity_seed)`` for ``replica >= 1``, None for
-        replica 0.
-    """
-    if replica == 0:
-        return None
-    return _seeds_from_digest(_full_digest((*key, "replica", int(replica))))
-
-
-class DummyForwardModel:
-    """Cheap stand-in for the MD forward model, deterministic in ``(N, theta)``.
-
-    The output is drawn from the distribution of the experimental measurements,
-    with a mean that depends on ``N`` like the dummy of the first implementation.
-    The generator is seeded from the hash of the evaluation key, so the same
-    ``(N, theta)`` always gives the same value without caching. Explicit seeds
-    (replicas) give further values with the same distribution.
-    """
-
-    def __call__(
-        self,
-        n_molecules: int,
-        theta: np.ndarray,
-        seeds: tuple[int, int] | None = None,
-    ) -> float:
-        """Evaluate the dummy model.
-
-        Parameters
-        ----------
-        n_molecules : int
-            Number of molecules in the system.
-        theta : np.ndarray
-            Parameters ``(epsilon_OO, sigma_OO, q_O)``.
-        seeds : tuple[int, int] | None, optional
-            Explicit ``(packmol_seed, velocity_seed)`` of a replica. Default:
-            the value of the first version of the dummy, which depends on
-            ``(N, theta)`` only.
-
-        Returns
-        -------
-        float
-            Dummy diffusion coefficient in 1e-9 m^2/s.
-        """
-        key = evaluation_key(n_molecules, theta, seeds=seeds)
-        if seeds is None:
-            rng = np.random.default_rng(derive_seeds(key)[0])
-        else:
-            # the hash of the extended key: the value then depends on the
-            # seeds and on (N, theta), not on the seeds alone
-            rng = np.random.default_rng(int(key_hash(key), 16))
-        return float(
-            rng.normal(
-                loc=constants.TARGET_DIFFUSION_COEFFICIENT.mean()
-                * (np.log2(n_molecules) / 10),
-                scale=constants.TARGET_DIFFUSION_COEFFICIENT.std(),
-            )
-        )
-
-
-def forward_model_dummy(n_molecules: int, parameters: np.ndarray) -> float:
-    """Dummy forward model (thin wrapper around :class:`DummyForwardModel`).
-
-    Kept for backward compatibility with code that imports it.
-
-    Parameters
-    ----------
-    n_molecules : int
-        Number of molecules in the system for the given fidelity level.
-    parameters : np.ndarray
-        Parameter sample ``(epsilon_OO, sigma_OO, q_O)``.
-
-    Returns
-    -------
-    float
-        Dummy diffusion coefficient in 1e-9 m^2/s, deterministic in the input.
-    """
-    return DummyForwardModel()(n_molecules, parameters)

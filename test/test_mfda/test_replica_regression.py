@@ -85,7 +85,11 @@ def test_run_without_replicas_matches_recorded_run(
     tmp_path: Path, extra: list[str]
 ) -> None:
     wd = tmp_path / "run"
-    markov_chain_eval(parser().parse_args([*REF["argv"], "--workdir", str(wd), *extra]))
+    markov_chain_eval(
+        parser().parse_args(
+            [*REF["argv"], "--forward-model", "dummy", "--workdir", str(wd), *extra]
+        )
+    )
     new = run_summary(wd)
     assert new["combined_estimator"] == REF["combined_estimator"]
     for c, (chain, ref) in enumerate(zip(new["chains"], REF["chains"], strict=True)):

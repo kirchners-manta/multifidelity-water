@@ -203,7 +203,9 @@ def test_likelihood_settings_are_validated(in_tmp: Path) -> None:
     run.write_text(
         RUN_TOML.format(workdir="./w").replace("[0.0, 0.0]", "[0.0, 0.1, 0.2]")
     )
-    with pytest.raises(ValueError, match="likelihood_widths"):
+    with pytest.raises(
+        ValueError, match="--likelihood-widths needs one value per level"
+    ):
         mfda_jobscript(parse(run, cluster))
     run.write_text(
         RUN_TOML.format(workdir="./w").replace('fs_correction = "none"\n', "")
@@ -225,7 +227,15 @@ def test_run_toml_lammps_cmd_wins(in_tmp: Path) -> None:
 def test_requires_run_toml(in_tmp: Path) -> None:
     _, cluster = write_inputs(in_tmp)
     args = parse_args(
-        parser(), ["-a", "mfda-jobscript", "--cluster-file", str(cluster)]
+        parser(),
+        [
+            "-a",
+            "mfda-jobscript",
+            "--forward-model",
+            "dummy",
+            "--cluster-file",
+            str(cluster),
+        ],
     )
     with pytest.raises(ValueError, match="-c"):
         mfda_jobscript(args)
@@ -365,3 +375,68 @@ def test_cmd_multi_node_is_validated(in_tmp: Path) -> None:
     # the key is optional
     cluster.write_text(PROFILE.format(cores=96, multi=""))
     assert load_profile(cluster_file=cluster).lammps_cmd_multi_node == ""
+
+
+# ------------------------------------------------ the job command line is checked
+
+
+def without_forward_model(run: Path) -> None:
+    """Remove ``forward_model`` from the run TOML."""
+    run.write_text(run.read_text().replace('forward_model = "md"\n', ""))
+
+
+def test_forward_model_only_on_helper_command_line_is_refused(in_tmp: Path) -> None:
+    """The job would exit 2 for the missing forward model, so no script is written."""
+    run, cluster = write_inputs(in_tmp)
+    without_forward_model(run)
+    with pytest.raises(ValueError, match="needs --forward-model"):
+        mfda_jobscript(parse(run, cluster, "--forward-model", "dummy"))
+    assert not (in_tmp / "run-mfda-testcluster.sh").exists()
+
+
+def test_algorithm_key_naming_the_helper_is_refused(in_tmp: Path) -> None:
+    """``algorithm = "mfda-jobscript"`` in the run TOML contradicts ``-a markov-chain``."""
+    run, cluster = write_inputs(in_tmp, extra_run='algorithm = "mfda-jobscript"\n')
+    with pytest.raises(ValueError, match="contradicts"):
+        mfda_jobscript(parse(run, cluster))
+    assert not (in_tmp / "run-mfda-testcluster.sh").exists()
+
+
+@pytest.mark.parametrize(
+    "option", [("--workdir", "cliwd"), ("--chains", "5"), ("--molecules", "64", "32")]
+)
+def test_run_option_only_on_helper_command_line_is_refused(
+    in_tmp: Path, option: tuple[str, ...]
+) -> None:
+    """A run option that is not in the run TOML would not reach the job."""
+    run, cluster = write_inputs(in_tmp)
+    run.write_text(
+        "\n".join(
+            line
+            for line in run.read_text().splitlines()
+            if not line.startswith(option[0][2:].replace("-", "_"))
+        )
+    )
+    with pytest.raises(ValueError, match=f"{option[0]}.*Put them into run.toml"):
+        mfda_jobscript(parse(run, cluster, *option))
+    assert not (in_tmp / "run-mfda-testcluster.sh").exists()
+
+
+def test_lammps_cmd_only_on_helper_command_line_is_refused(in_tmp: Path) -> None:
+    """The job passes the profile's command, so the helper option would be ignored."""
+    run, cluster = write_inputs(in_tmp)
+    with pytest.raises(ValueError, match="--lammps-cmd.*Put them into run.toml"):
+        mfda_jobscript(parse(run, cluster, "--lammps-cmd", "mine {ncpu} {input}"))
+    assert not (in_tmp / "run-mfda-testcluster.sh").exists()
+
+
+def test_lammps_cmd_on_command_line_and_in_run_toml_is_not_an_error(
+    in_tmp: Path,
+) -> None:
+    """The run TOML wins over the helper command line without an error."""
+    run, cluster = write_inputs(
+        in_tmp, extra_run='lammps_cmd = "mine {ncpu} {input}"\n'
+    )
+    mfda_jobscript(parse(run, cluster, "--lammps-cmd", "other {ncpu} {input}"))
+    text = (in_tmp / "run-mfda-testcluster.sh").read_text()
+    assert "    --lammps-cmd" not in text

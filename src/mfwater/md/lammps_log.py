@@ -1,5 +1,8 @@
 """Parser for the computational cost recorded in a LAMMPS log file.
 
+Technical side. The cost is recorded with every MD evaluation; the MFDA
+sampler does not use it.
+
 Paper I defines the cost of one evaluation as the LAMMPS ``Total wall time``
 multiplied by the number of MPI ranks (core-seconds), including minimization
 and equilibration. This is the unit of the MFMC budgets.
@@ -35,7 +38,13 @@ class LammpsCost:
 
     @property
     def cpu_time_s(self) -> float:
-        """Cost in core-seconds: wall time times MPI ranks."""
+        """Cost in core-seconds: wall time times MPI ranks.
+
+        Returns
+        -------
+        float
+            ``wall_time_s * n_mpi``.
+        """
         return self.wall_time_s * self.n_mpi
 
 
