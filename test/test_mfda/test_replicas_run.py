@@ -5,9 +5,12 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import multiprocessing
+import multiprocessing.forkserver
 import os
 import threading
 from collections import defaultdict
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -455,3 +458,42 @@ def test_replicas_run_concurrently_inside_chain_workers(
             fake_md_tool.fake_wall_seconds(seed) * result["n_mpi"]
         )
         assert Path(result["attempt_dir"]).parent == path.parent
+
+
+@pytest.fixture
+def forkserver_started_before_the_test() -> Iterator[None]:
+    """Make ``forkserver`` the default start method, with its server running.
+
+    The server is started before the test changes the environment, as an
+    earlier test with several chains does on Linux with Python 3.14, where
+    ``forkserver`` is the default. Workers forked by this server keep the
+    environment the server started with. The previous default is restored.
+    """
+    if "forkserver" not in multiprocessing.get_all_start_methods():
+        pytest.skip("the forkserver start method is not available")
+    before = multiprocessing.get_start_method(allow_none=True)
+    multiprocessing.set_start_method("forkserver", force=True)
+    multiprocessing.forkserver.ensure_running()
+    yield
+    multiprocessing.set_start_method(before, force=True)
+
+
+@pytest.mark.usefixtures("forkserver_started_before_the_test")
+def test_chain_workers_see_the_environment_of_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The chain workers find the programs on the ``PATH`` set before the run.
+
+    With the platform default start method, the workers of this run would be
+    forked from the server started by the fixture, without the fake programs
+    on their ``PATH``.
+    """
+    env = fake_md_tool.install(
+        tmp_path / "bin", tmp_path / "log", {64: 2, 32: 3}, timeout=30
+    )
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    wd = tmp_path / "run"
+    assert markov_chain_eval(parser().parse_args([*MD_ARGV, "--workdir", str(wd)])) == 0
+    records = fake_md_tool.read_records(tmp_path / "log")
+    assert {rec["chain"] for rec in records} == {"chain_000", "chain_001"}

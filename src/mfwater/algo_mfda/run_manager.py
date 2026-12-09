@@ -13,8 +13,12 @@ What :func:`markov_chain_eval` does, in order:
    (restart). In both cases it keeps a copy of the configuration file given
    with ``-c`` in the run directory.
 2. :func:`run_chains` runs the unfinished chains at the same time, each in its
-   own process. If only one chain is left to run, it runs in the calling
-   process. For each chain, :func:`_run_one_chain` builds the configuration,
+   own process. The processes are started with the ``spawn`` method on every
+   platform: each one is a new Python interpreter that receives the
+   environment of the calling process at that moment (``PATH``, the SLURM
+   variables) and gets everything else through the arguments of
+   :func:`_run_one_chain`. If only one chain is left to run, it runs in the
+   calling process. For each chain, :func:`_run_one_chain` builds the configuration,
    the forward model with its cache and the random number generator
    ``default_rng([seed, chain])``, runs the sampler and writes
    ``chain_{c:03d}.hdf5``.
@@ -42,6 +46,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing
 import os
 import secrets
 import subprocess
@@ -83,6 +88,10 @@ MANIFEST_NAME = "manifest.json"
 #: the reference values instead of the squared standard error. The bump also covers
 #: the per-level ``replicas`` option merged just before: a run directory started
 #: with replicas must not be continued by code that predates it.
+#: Not bumped for the platform-independent Gaussian draws (``mfwater.random_draws``):
+#: replays on Linux x86_64 with the standard NumPy builds are unchanged, whereas
+#: run directories started on macOS arm64 before that change diverge when they are
+#: continued (see the docstring of ``test/test_mfda/test_replica_regression.py``).
 ALGORITHM_VERSION = 5
 
 #: Manifest entries that must be identical for a restart (error otherwise).
@@ -405,15 +414,29 @@ def archive_config(workdir: Path, config: str | Path | None) -> None:
     if config is None:
         return
     content = Path(config).read_bytes()
-    k = 0
-    while True:
-        target = workdir / ("config.toml" if k == 0 else f"config_{k}.toml")
-        if not target.exists():
-            target.write_bytes(content)
-            return
-        if target.read_bytes() == content:
-            return
-        k += 1
+    # The copy is written completely to a temporary file and then linked to its
+    # final name: a reader never sees a partial file, and of several jobs that
+    # start together only one gets each name. A random name cannot collide with
+    # the leftover of a dead process or with a process of another node.
+    tmp = workdir / f".config.{uuid.uuid4().hex}.tmp"
+    try:
+        with open(tmp, "xb") as f:
+            f.write(content)
+            f.flush()
+            os.fsync(f.fileno())
+        k = 0
+        while True:
+            target = workdir / ("config.toml" if k == 0 else f"config_{k}.toml")
+            try:
+                # os.link fails if the target exists: nothing is overwritten
+                os.link(tmp, target)
+                return
+            except FileExistsError:
+                if target.read_bytes() == content:
+                    return
+                k += 1
+    finally:
+        tmp.unlink(missing_ok=True)  # missing if open failed
 
 
 def prepare_run(args: argparse.Namespace) -> tuple[Path, dict[str, Any], bool]:
@@ -578,6 +601,13 @@ def run_chains(
     Chains whose HDF5 file already exists are not rerun. A failing chain does
     not stop the others; failures are reported after all chains ended.
 
+    Several chains run in worker processes started with the ``spawn``
+    method. The platform default would make the environment of a worker
+    depend on the Python version: since Python 3.14 the default on Linux is
+    ``forkserver``, whose workers keep the environment from the moment the
+    fork server was started (the first use of ``forkserver`` in the process),
+    so a ``PATH`` changed later would not reach them.
+
     Parameters
     ----------
     workdir : Path
@@ -614,7 +644,8 @@ def run_chains(
             print(f"Chain {todo[0]:03d} failed: {exc!r}")
             failed[todo[0]] = repr(exc)
     elif todo:
-        with ProcessPoolExecutor(max_workers=len(todo)) as pool:
+        ctx = multiprocessing.get_context("spawn")
+        with ProcessPoolExecutor(max_workers=len(todo), mp_context=ctx) as pool:
             futures = {
                 pool.submit(_run_one_chain, c, settings, str(workdir)): c for c in todo
             }

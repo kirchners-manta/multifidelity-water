@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import textwrap
@@ -13,6 +14,7 @@ import h5py
 import numpy as np
 import pytest
 
+import mfwater
 from mfwater import mfmc_core
 from mfwater.algo_mfmc_run import run as run_mod
 from mfwater.algo_mfmc_run.dummy import CorrelatedDummyForwardModel
@@ -368,6 +370,26 @@ def _patched_main(extra_code: str) -> str:
     )
 
 
+def _job_env() -> dict[str, str]:
+    """Return the environment of a job subprocess that imports the code under test.
+
+    ``pythonpath = ["src"]`` in ``pyproject.toml`` changes ``sys.path`` of the pytest
+    process only. Without this environment a subprocess imports whatever ``mfwater``
+    its interpreter has installed: none (``ModuleNotFoundError``) or an older copy,
+    whose bugs then make the test fail although the code under test is correct.
+    Unbuffered output keeps a traceback (stderr) in order with the log lines (stdout).
+
+    Returns
+    -------
+    dict[str, str]
+        The current environment with the ``src`` directory of the imported ``mfwater``
+        first on ``PYTHONPATH`` and ``PYTHONUNBUFFERED`` set.
+    """
+    src = str(Path(mfwater.__file__).parents[1])
+    path = os.pathsep.join(filter(None, [src, os.environ.get("PYTHONPATH")]))
+    return {**os.environ, "PYTHONPATH": path, "PYTHONUNBUFFERED": "1"}
+
+
 def test_two_concurrent_jobs(tmp_path: Path) -> None:
     """Two jobs share a run directory: no evaluation is claimed twice, one result set."""
     wd = tmp_path / "run"
@@ -381,12 +403,21 @@ def test_two_concurrent_jobs(tmp_path: Path) -> None:
     cmd = [sys.executable, str(script), *argv(wd)]
     procs = [
         subprocess.Popen(
-            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            env=_job_env(),
         )
         for _ in range(2)
     ]
     outs = [p.communicate(timeout=300)[0] for p in procs]
-    assert [p.returncode for p in procs] == [0, 0], outs
+    # a str message is shown in full; the repr of a list is cut in the middle, which
+    # hid the traceback of the failing job in the CI logs
+    assert [p.returncode for p in procs] == [0, 0], "\n".join(
+        f"--- job {k}, exit code {p.returncode}:\n{o}"
+        for k, (p, o) in enumerate(zip(procs, outs, strict=True))
+    )
     assert (wd / "summary.hdf5").exists()
     entries = [r.parent for r in (wd / "cache").glob("N*/*/result.json")]
     assert entries

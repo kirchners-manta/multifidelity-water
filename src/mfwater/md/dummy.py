@@ -11,6 +11,7 @@ import numpy as np
 import numpy.typing as npt
 
 from .. import constants
+from ..random_draws import gaussian
 from .keys import derive_seeds, evaluation_key, key_hash
 
 
@@ -57,10 +58,11 @@ class DummyForwardModel:
             # the hash of the extended key: the value then depends on the
             # seeds and on (N, theta), not on the seeds alone
             rng = np.random.default_rng(int(key_hash(key), 16))
-        return float(
-            rng.normal(
-                loc=constants.TARGET_DIFFUSION_COEFFICIENT.mean()
-                * (np.log2(n_molecules) / 10),
-                scale=constants.TARGET_DIFFUSION_COEFFICIENT.std(),
-            )
+        loc = constants.TARGET_DIFFUSION_COEFFICIENT.mean() * (
+            np.log2(n_molecules) / 10
         )
+        scale = constants.TARGET_DIFFUSION_COEFFICIENT.std()
+        # gaussian(), not rng.normal, for the same bits on every platform (see
+        # mfwater.random_draws). D is a cached value, not part of a key; it reaches
+        # the keys of later proposals only through the accept/reject decisions.
+        return float(gaussian(rng, loc, scale))

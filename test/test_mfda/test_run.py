@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -391,6 +393,68 @@ def test_config_is_archived(tmp_path: Path) -> None:
     run_manager.prepare_run(make_args(wd, "-c", str(cfg)))
     assert (wd / "config.toml").read_text() == "seed = 7\n"
     assert (wd / "config_1.toml").read_text() == "seed = 7\n# edited\n"
+
+
+def _archive_concurrently(wd: Path, configs: list[Path]) -> None:
+    """Call ``archive_config`` from one thread per file, all released together."""
+    barrier = threading.Barrier(len(configs))
+
+    def job(cfg: Path) -> None:
+        barrier.wait()
+        run_manager.archive_config(wd, cfg)
+
+    with ThreadPoolExecutor(len(configs)) as pool:
+        for future in [pool.submit(job, cfg) for cfg in configs]:
+            future.result()
+
+
+def test_archive_config_concurrent_same_content(tmp_path: Path) -> None:
+    """Jobs with identical configs leave exactly one copy and no temporary file."""
+    # a large file makes a partial write visible to a reader on the old code
+    content = "seed = 7\n" + "# padding\n" * 200_000
+    for repeat in range(30):
+        wd = tmp_path / f"same_{repeat}"
+        wd.mkdir()
+        cfg = tmp_path / f"same_{repeat}.toml"
+        cfg.write_text(content)
+        _archive_concurrently(wd, [cfg] * 8)
+        assert sorted(p.name for p in wd.iterdir()) == ["config.toml"]
+        assert (wd / "config.toml").read_text() == content
+
+
+def test_archive_config_concurrent_different_content(tmp_path: Path) -> None:
+    """Two kinds of configs end as config.toml and config_1.toml, one each."""
+    contents = ["seed = 1\n" + "# a\n" * 200_000, "seed = 2\n" + "# b\n" * 200_000]
+    cfgs = []
+    for i, text in enumerate(contents):
+        cfg = tmp_path / f"cfg_{i}.toml"
+        cfg.write_text(text)
+        cfgs.append(cfg)
+    for repeat in range(30):
+        wd = tmp_path / f"diff_{repeat}"
+        wd.mkdir()
+        _archive_concurrently(wd, cfgs * 4)
+        assert sorted(p.name for p in wd.iterdir()) == ["config.toml", "config_1.toml"]
+        stored = {(wd / n).read_text() for n in ("config.toml", "config_1.toml")}
+        assert stored == set(contents)
+
+
+def test_archive_config_removes_temporary_file_on_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failing link leaves no temporary file behind."""
+    cfg = tmp_path / "my.toml"
+    cfg.write_text("seed = 7\n")
+    wd = tmp_path / "run"
+    wd.mkdir()
+
+    def broken_link(src: Path, dst: Path) -> None:
+        raise OSError("link failed")
+
+    monkeypatch.setattr(os, "link", broken_link)
+    with pytest.raises(OSError, match="link failed"):
+        run_manager.archive_config(wd, cfg)
+    assert not list(wd.iterdir())
 
 
 def test_no_config_no_archive(tmp_path: Path) -> None:

@@ -34,6 +34,7 @@ from ..algo_input import check_input_file, model_groups
 from ..md.lammps_log import parse_lammps_log
 from ..md.system import calc_box_size, calc_cpus
 from ..msdiff_io import parse_msdiff_d_raw
+from ..random_draws import gaussian
 
 #: Datasets written by ``chemmodel-prep`` into the ``models`` group.
 _PREP_DATASETS = ("lj_params", "seeds", "charges")
@@ -394,17 +395,17 @@ def sampl_lj_params(
     if rng is None:
         rng = np.random.default_rng()
 
+    # gaussian(), not rng.normal: same bits on every platform (mfwater.random_draws)
     # the first row will contain the random samples for the epsilon parameter
-    ar[0, :] = rng.normal(
-        loc=constants.OPC3_EPSILON_OO,
-        scale=constants.OPC3_EPSILON_OO * noise,
-        size=ar[0, :].shape,
+    ar[0, :] = gaussian(
+        rng,
+        constants.OPC3_EPSILON_OO,
+        constants.OPC3_EPSILON_OO * noise,
+        ar[0, :].shape,
     )
     # the second row will contain the random samples for the sigma parameter
-    ar[1, :] = rng.normal(
-        loc=constants.OPC3_SIGMA_OO,
-        scale=constants.OPC3_SIGMA_OO * noise,
-        size=ar[1, :].shape,
+    ar[1, :] = gaussian(
+        rng, constants.OPC3_SIGMA_OO, constants.OPC3_SIGMA_OO * noise, ar[1, :].shape
     )
 
     return ar
@@ -440,10 +441,12 @@ def sampl_partial_charges(
     if rng is None:
         rng = np.random.default_rng()
 
-    ar[0, :] = rng.normal(
-        loc=constants.OPC3_CHARGE_O,
-        scale=abs(constants.OPC3_CHARGE_O) * noise,
-        size=ar[0, :].shape,
+    # gaussian(), not rng.normal: same bits on every platform (mfwater.random_draws)
+    ar[0, :] = gaussian(
+        rng,
+        constants.OPC3_CHARGE_O,
+        abs(constants.OPC3_CHARGE_O) * noise,
+        ar[0, :].shape,
     )
     ar[1, :] = -0.5 * ar[0, :]
 
