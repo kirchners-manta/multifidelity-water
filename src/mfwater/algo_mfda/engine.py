@@ -93,6 +93,25 @@ and accepts or rejects it with the delayed-acceptance probability. The
 coarsest level uses a Metropolis-Hastings step with a Gaussian random-walk
 proposal.
 
+Recursion
+---------
+In the SI, ``MultifidelityMCMC`` on level ``i`` calls itself on level
+``i + 1`` to generate the subchain. The code splits ``MultifidelityMCMC`` into
+its loop (:func:`multifidelity_markov_chain`) and its loop body
+(:func:`mfda_step`). The self-call of the SI therefore appears as two
+functions that call each other. For ``eta = 3``, one step on level 1 runs::
+
+    mfda_step(level=1)
+        multifidelity_markov_chain(level=2)    loop of M~_2 steps
+            mfda_step(level=2)                 called M~_2 times
+                chemical_mh(level=3)           M~_3 steps each
+
+Each pair of calls moves one level coarser. On level ``eta - 1``,
+:func:`mfda_step` calls :func:`chemical_mh`, which calls neither of the two
+functions, so the recursion ends after ``eta - 1`` levels. One step on level 1
+stores one sample on level 1, ``M~_2`` on level 2 and ``M~_2 M~_3`` on
+level 3.
+
 Only the calibrated components of the parameter vector
 ``theta = (eps, sigma, q)`` are changed by the sampler. The others stay exactly
 at their prior mean (reduced parameter space).
