@@ -159,6 +159,10 @@ def node_layout(
     ``l``: ``nodes * (t // cpus_l) >= chains * R_l`` and ``t <= cores_per_node``.
     ``R_l`` is the number of replicas of the level.
 
+    For example, 12 chains with ``R_l = 10`` on every level and
+    ``--molecules 1024 128 32`` need 120 runs of 8 cores on level 1, which gives
+    10 nodes with 96 tasks each (on a node with 96 cores).
+
     Parameters
     ----------
     levels : list[tuple[int, int, int]]
@@ -399,7 +403,9 @@ def mfda_jobscript(args: argparse.Namespace) -> int:
     not, and the profile has ``[lammps] cmd_multi_node``, the script asks for the
     nodes and tasks per node of :func:`node_layout` and uses that command, which
     places every MD run on one node. A ``lammps_cmd`` in the run TOML wins in
-    both cases; then a warning is printed if several nodes are needed.
+    both cases; then a warning is printed if several nodes are needed. The job
+    name is the basename of ``--workdir``. If the run TOML does not set
+    ``lammps_cmd``, ``--lammps-cmd`` is taken from the cluster profile.
 
     Parameters
     ----------

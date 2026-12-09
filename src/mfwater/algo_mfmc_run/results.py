@@ -1,12 +1,54 @@
 """Evaluation results, calibration data and the HDF5 files of ``mfmc-run``.
 
 The HDF5 files use the group and attribute names of paper I, so that the legacy
-analysis notebooks work on them. Differences (all documented in the README):
+analysis notebooks work on them. The differences to the paper-I files are:
 
-* ``diffusion_coeff`` is stored in float64 (paper I: float32).
+* ``diffusion_coeff`` is stored in float64 (paper I: float32), in 1e-12 m^2/s (the
+  paper-I unit). Costs are in core-seconds.
 * Models are ordered by ``n_molecules`` (calibration) or by decreasing ``rho**2``
   (performance); the group names ``model_k`` follow that order. Always sort by the
   attribute ``n_molecules``, never by the h5py name order.
+* Evaluations with an incomplete cost (a killed attempt has no ``Total wall time``)
+  still count for ``D`` but are excluded from the cost ``w``; the number per model is
+  stored as ``n_cost_excluded``. If all evaluations of a model are excluded, the run
+  stops with an error.
+
+Schema of ``calibration.hdf5`` (:func:`write_calibration`)
+-----------------------------------------------------------
+The root attribute ``last_algo`` is ``"mfmc-run"``. Group ``/models``:
+
+* attributes ``n_models``, ``diffusion_unit``, ``cost_unit``,
+* datasets ``lj_params``, ``charges`` and ``seeds``, each of shape ``(2, m)`` for ``m``
+  samples (``lj_params``: epsilon and sigma; ``charges``: oxygen and hydrogen charge;
+  ``seeds``: packmol and LAMMPS velocity seeds),
+* groups ``model_k`` (k = 1 ... in the order of decreasing ``n_molecules``) with the
+  attributes ``n_molecules``, ``n_evals``, ``mean``, ``std``, ``correlation``,
+  ``computation_time`` (the cost ``w``, core-seconds), ``n_cost_excluded`` and the
+  datasets ``diffusion_coeff`` of shape ``(n_evals,)`` and, if the costs of all
+  evaluations are known, ``computation_time_all`` and ``cost_complete``, both of
+  shape ``(n_evals,)``.
+
+Schema of ``performance_<budget>.hdf5`` (:func:`write_performance`)
+-------------------------------------------------------------------
+One file per budget (budget 1e5 gives ``performance_100000.hdf5``); the root attribute
+``last_algo`` is ``"mfmc-run"``. Group ``/models``:
+
+* attributes ``budget``, ``mfmc_estimator``, ``mfmc_error``, ``gamma``, ``rmse_cost``,
+  ``mfmc_error_calibration_cost``, ``mfmc_error_performance_cost``,
+  ``gamma_calibration_cost``, ``gamma_performance_cost``, ``n_models``,
+  ``selected_models`` (1-based numbers of the calibration groups ``model_k``),
+  ``selected_molecules``, ``unspent_budget``, ``allocation_source``,
+  ``diffusion_unit``, ``cost_unit`` and ``run_settings`` (JSON),
+* datasets ``lj_params``, ``charges``, ``seeds`` (the samples of this phase) and, if
+  the calibration stored its samples, ``lj_params_initial``, ``charges_initial`` and
+  ``seeds_initial`` (those of the calibration), all of shape ``(2, m)``,
+* groups ``model_k`` (k = 1 ... in the order of decreasing ``rho**2`` of the selected
+  models) with the attributes ``n_molecules``, ``calibration_model``, ``n_evals``,
+  ``n_evals_initial``, ``alpha``, ``correlation``, ``mean``, ``mean_initial``,
+  ``std_initial``, ``computation_time``, ``computation_time_initial``,
+  ``n_cost_excluded``, ``n_cost_excluded_initial`` and the datasets
+  ``diffusion_coeff`` of shape ``(n_evals,)`` and ``diffusion_coeff_initial`` of shape
+  ``(n_evals_initial,)``.
 
 Files are written under a temporary name and linked into place
 (:func:`write_hdf5_once`), so that a finished file is never replaced and several jobs

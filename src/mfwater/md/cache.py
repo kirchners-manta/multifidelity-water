@@ -338,7 +338,9 @@ class CachedForwardModel:
 
         Besides ``D`` the file records the key, the seeds, the wall time and,
         if the wrapped model provides them, the protocol, the box shape, the
-        cost, the msdiff version and the attempt directories.
+        cost, the msdiff version and the attempt directories. The key
+        ``attempt_dirs`` lists all attempts that contributed to the value (several
+        after a resume from restart files); ``attempt_dir`` is the last of them.
 
         Parameters
         ----------

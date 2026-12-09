@@ -33,6 +33,29 @@ def multifidelity_preparation(args: argparse.Namespace) -> int:
     int
         Exit code, ``0`` for success.
 
+    Notes
+    -----
+    The step adds the attributes ``models/model_k/mean``, ``std`` and ``correlation``
+    (standard deviation and correlation with ``ddof = 0``, computed by
+    :func:`mfwater.mfmc_core.model_statistics`) and sets the root attribute ``last_algo``
+    to ``"mfmc-prep"``. Datasets and all other attributes stay unchanged. The step can
+    be repeated on the same input file: it overwrites the existing attributes.
+
+    Examples
+    --------
+    ``mfwater -a mfmc-prep -i big.hdf5`` on a file with six models prints, for
+    example::
+
+        MFMC preparation:
+        Model        Mols         Evals          Mean           Std   Correlation
+        -------------------------------------------------------------------------
+        model_1      1024          1000   2281.568604    666.583191      1.000000
+        model_2       512          1000   2217.837891    648.927795      0.995251
+        model_3       256          1000   2133.094727    624.330750      0.992927
+        model_4       128          1000   2036.662231    601.401062      0.986987
+        model_5        64          1000   1900.939941    575.116638      0.981722
+        model_6        32          1000   1772.538452    507.623077      0.964130
+
     Raises
     ------
     ValueError

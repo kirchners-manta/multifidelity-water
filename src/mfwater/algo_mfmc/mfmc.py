@@ -49,6 +49,44 @@ def multifidelity_monte_carlo(args: argparse.Namespace) -> int:
     int
         Exit code, ``0`` for success.
 
+    Notes
+    -----
+    The step starts from the file after ``eval-estimator`` and the repeated
+    ``chemmodel-prep`` and ``chemmodel-post``. That file holds the new samples (the
+    ``models`` datasets ``lj_params``, ``seeds``, ``charges`` and the model dataset
+    ``diffusion_coeff``, the attribute ``computation_time``) next to the calibration
+    values with the suffix ``_initial`` (see
+    :func:`mfwater.algo_eval_estim.evaluate_estimator`). In the printed table,
+    ``(init.)`` refers to the calibration values (``_initial``) and ``(opt.)`` to the
+    values of the evaluation run with the optimal numbers of evaluations.
+
+    The step writes, in addition to what ``eval-estimator`` left:
+
+    - ``models`` attributes ``mfmc_estimator``, ``mfmc_error``, ``gamma``, ``rmse_cost``,
+      ``mfmc_error_performance_cost`` and ``mfmc_error_calibration_cost`` (each of
+      the last two only if the costs of that basis are stored), and
+      ``gamma_performance_cost`` and ``gamma_calibration_cost`` likewise,
+    - attribute ``mean`` of every model group (the mean of the new ``diffusion_coeff``),
+    - root attribute ``last_algo``, now ``"mfmc"``.
+
+    ``gamma`` is the ratio of the mean squared error of the MFMC estimator to that of
+    the high-fidelity Monte Carlo estimator for the same budget; ``gamma < 1`` means a
+    saving. The step can be repeated on the same input file: it overwrites the
+    existing attributes.
+
+    Examples
+    --------
+    ``mfwater -a mfmc -i selected_models.hdf5`` prints, for example::
+
+        Calculation of the MFMC estimator:
+        Model        Mols  Evals(init.)   Mean(init.)    Std(init.)   Evals(opt.)    Mean(opt.)
+        ---------------------------------------------------------------------------------------
+        model_1      1024          1000   2281.568604    666.583191             7   2325.117920
+        model_2        64          1000   1900.939941    575.116638            36   1736.157715
+        model_3        32          1000   1772.538452    507.623077           278   1653.460938
+        ---------------------------------------------------------------------------------------
+        MFMC Estimator                                                              2194.473635
+
     Raises
     ------
     ValueError
