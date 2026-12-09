@@ -36,8 +36,6 @@ def select_optimal_models(args: argparse.Namespace) -> int:
     ------
     FileExistsError
         If the output file already exists (existing files are never overwritten).
-    ValueError
-        If the first model does not have a correlation of 1 or the data are invalid.
     """
     # refuse before any work is done, as the MFDA algorithm does
     if Path(args.output).exists():

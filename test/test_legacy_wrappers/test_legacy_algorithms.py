@@ -182,7 +182,9 @@ def test_eval_estimator_pairs_alpha_with_rho_order(tmp_path: Path) -> None:
         assert f["models/model_2"].attrs["alpha"] == pytest.approx(0.8 * 10 / 20)
         # allocation in rho order (model_1, model_3, model_2): the cheaper model_2 gets
         # the most evaluations
-        m_exp, _ = core.allocate([1.0, 0.9, 0.8], [1000.0, 100.0, 20.0], 1e5)
+        m_exp, _ = core.allocate(
+            np.array([1.0, 0.9, 0.8]), np.array([1000.0, 100.0, 20.0]), 1e5
+        )
         assert m_exp.tolist() == [64, 191, 832]
         assert [int(f["models"][f"model_{k}"].attrs["n_evals"]) for k in (1, 3, 2)] == (
             m_exp.tolist()

@@ -34,9 +34,7 @@ def evaluate_estimator(args: argparse.Namespace) -> int:
     Raises
     ------
     ValueError
-        If the first model does not have a correlation of 1, the budget is not positive
-        or too low to evaluate the high-fidelity model at least once, or the models
-        violate the cost/correlation condition (evaluations not ascending).
+        If the budget is too low to evaluate the high-fidelity model at least once.
     """
     check_input_file(args.input, args.algorithm)
 

@@ -36,8 +36,6 @@ D_SCALE = 1000.0
 D_UNIT = "1e-12 m^2/s"
 COST_UNIT = "core-s"
 
-type FloatArray = npt.NDArray[np.float64]
-
 
 @dataclass(frozen=True)
 class Evaluation:
@@ -189,15 +187,15 @@ class Calibration:
     """
 
     molecules: tuple[int, ...]
-    D: FloatArray
-    w: FloatArray
+    D: npt.NDArray[np.float64]
+    w: npt.NDArray[np.float64]
     n_cost_excluded: npt.NDArray[np.int64]
-    mean: FloatArray
-    std: FloatArray
-    rho: FloatArray
+    mean: npt.NDArray[np.float64]
+    std: npt.NDArray[np.float64]
+    rho: npt.NDArray[np.float64]
     samples: Samples | None
     source: str
-    cost_all: FloatArray | None = None
+    cost_all: npt.NDArray[np.float64] | None = None
     cost_complete: npt.NDArray[np.bool_] | None = None
 
     @property
@@ -390,10 +388,10 @@ class PerformanceResult:
     unspent: float
     allocation_source: str
     samples: Samples
-    D: list[FloatArray]
-    w_performance: FloatArray
+    D: list[npt.NDArray[np.float64]]
+    w_performance: npt.NDArray[np.float64]
     n_cost_excluded: npt.NDArray[np.int64]
-    alpha: FloatArray
+    alpha: npt.NDArray[np.float64]
     estimator: float
     errors: dict[str, float]
     gammas: dict[str, float]
