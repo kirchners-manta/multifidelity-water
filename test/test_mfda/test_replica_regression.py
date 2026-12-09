@@ -16,16 +16,20 @@ The file was re-recorded once more, with ``run_summary`` from the same
 arguments and seed (key ``rerecorded_for``), because the test had never passed
 on Linux. The old file was recorded on macOS arm64. There,
 ``numpy.random.Generator.normal`` computes ``loc + scale * z`` with a fused
-multiply-add, which rounds once instead of twice, so about one draw in a
-hundred differs in the last bit from the same draw on Linux x86_64. Because the
-cache key holds the exact value of ``theta``, such a difference changes cache
-directories, seeds and the path of the chain. The code now forms
-``loc + scale * z`` explicitly from ``Generator.standard_normal``, which gives
-the Linux x86_64 bits on every platform (``test_platform_independence.py``).
-The new file therefore holds the values that Linux produced before this change;
-its combined estimator equals that of the failing Linux CI runs bit for bit.
-Caches made on Linux stay valid, whereas caches made on macOS arm64 before this
-change do not.
+multiply-add, which rounds once instead of twice. Depending on ``loc`` and
+``scale``, from about 0.1 % to a few percent of the draws therefore differ in
+the last bit from the same draws on Linux x86_64 with the standard NumPy builds
+(PyPI wheels, conda-forge). Because the cache key holds the exact value of
+``theta``, such a difference changes cache directories, seeds and the path of
+the chain. The code now forms ``loc + scale * z`` explicitly from
+``Generator.standard_normal`` (:func:`mfwater.random_draws.gaussian`, tested in
+``test_platform_independence.py``), which gives the bits of these Linux builds
+on every platform. The new file therefore holds the values that these builds
+produced before the change; its combined estimator equals that of the failing
+Linux CI runs bit for bit. Caches and run directories made with these builds
+stay valid. Those made before the change on macOS arm64, or with any other
+build that used a fused multiply-add (for example a ``-march=native`` build or
+one for aarch64), do not.
 
 These two cases are the only exceptions. Do not regenerate the file to make a
 failing test pass: a failure means that existing caches, manifests or running

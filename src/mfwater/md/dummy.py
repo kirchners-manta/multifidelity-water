@@ -11,6 +11,7 @@ import numpy as np
 import numpy.typing as npt
 
 from .. import constants
+from ..random_draws import gaussian
 from .keys import derive_seeds, evaluation_key, key_hash
 
 
@@ -61,8 +62,7 @@ class DummyForwardModel:
             np.log2(n_molecules) / 10
         )
         scale = constants.TARGET_DIFFUSION_COEFFICIENT.std()
-        # Generator.normal forms loc + scale * z with a fused multiply-add on some
-        # platforms (macOS arm64); the explicit multiply and add round twice on every
-        # platform, so results and cache keys are identical across platforms. Same
-        # draws as rng.normal.
-        return float(loc + scale * rng.standard_normal())
+        # gaussian(), not rng.normal, for the same bits on every platform (see
+        # mfwater.random_draws). D is a cached value, not part of a key; it reaches
+        # the keys of later proposals only through the accept/reject decisions.
+        return float(gaussian(rng, loc, scale))

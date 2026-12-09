@@ -156,6 +156,7 @@ import numpy as np
 import numpy.typing as npt
 
 from ..md.forward_model import ForwardModel
+from ..random_draws import gaussian
 from .problem import REFERENCE_DIFFUSION_COEFFICIENTS
 
 
@@ -801,12 +802,9 @@ def proposal_kernel(
 
     # draw only for free components: fixed components stay exactly at their value
     proposal = kernel_means.copy()
-    # Generator.normal forms loc + scale * z with a fused multiply-add on some
-    # platforms (macOS arm64); the explicit multiply and add round twice on every
-    # platform, so results and cache keys are identical across platforms. Same
-    # draws as rng.normal.
-    z = rng.standard_normal(kernel_means[mask].shape)
-    proposal[mask] = kernel_means[mask] + kernel_noise[mask] * z
+    # gaussian(), not rng.normal: the proposal becomes a cache key, which must
+    # have the same bits on every platform (see mfwater.random_draws)
+    proposal[mask] = gaussian(rng, kernel_means[mask], kernel_noise[mask])
     return proposal
 
 
