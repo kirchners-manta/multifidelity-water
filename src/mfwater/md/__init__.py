@@ -29,21 +29,20 @@ from .replicas import ReplicatedForwardModel
 from .system import calc_box_size, calc_cpus
 
 __all__ = [
-    "CachedForwardModel",
-    "DummyForwardModel",
-    "ForwardModel",
-    "LammpsCost",
-    "MDProtocol",
     "MFDA_PROTOCOL",
     "PAPER1_EXACT_PROTOCOL",
     "PAPER1_PROTOCOL",
     "PROTOCOLS",
+    "CachedForwardModel",
+    "DummyForwardModel",
+    "ForwardModel",
+    "LammpsCost",
+    "MDForwardModel",
+    "MDProtocol",
     "PoolResult",
     "PoolStatus",
     "ReplicatedForwardModel",
     "Task",
-    "run_pool",
-    "MDForwardModel",
     "calc_box_size",
     "calc_cpus",
     "derive_seeds",
@@ -52,4 +51,5 @@ __all__ = [
     "key_hash",
     "parse_lammps_log",
     "replica_seeds",
+    "run_pool",
 ]

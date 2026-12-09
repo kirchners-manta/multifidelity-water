@@ -161,12 +161,11 @@ def check_input_file(
     elif Path(input).exists() is False:
         raise FileNotFoundError(f"Input file {input} does not exist.")
 
-    if algo == "chemmodel-post":
-        # check for the model directory
-        if not Path(models_dir).exists():
-            raise FileNotFoundError(
-                f"No models directory '{models_dir}' found. Run chemical_model_prep first."
-            )
+    # check for the model directory
+    if algo == "chemmodel-post" and not Path(models_dir).exists():
+        raise FileNotFoundError(
+            f"No models directory '{models_dir}' found. Run chemical_model_prep first."
+        )
 
     class ModelInfo(TypedDict):
         """Helper class to define the model information."""
@@ -285,18 +284,20 @@ def check_input_file(
     # check if the right attributes are present in the input file
     with h5py.File(input, "r") as f:
         # check if the lastly executed algorithm is accepted
-        if "last_algo" in f.attrs.keys():
-            if f.attrs["last_algo"] not in req_attrs[algo]["last_algo"]:
-                raise RuntimeError(
-                    f"Last executed algorithm '{f.attrs['last_algo']}' is not compatible with the current selected algorithm '{algo}'.\nPossible last executed algorithms are: {req_attrs[algo]['last_algo']}"
-                )
+        if (
+            "last_algo" in f.attrs
+            and f.attrs["last_algo"] not in req_attrs[algo]["last_algo"]
+        ):
+            raise RuntimeError(
+                f"Last executed algorithm '{f.attrs['last_algo']}' is not compatible with the current selected algorithm '{algo}'.\nPossible last executed algorithms are: {req_attrs[algo]['last_algo']}"
+            )
         # check if the group is present
         for group in req_attrs[algo]["group"]:
-            if group not in f.keys():
+            if group not in f:
                 raise RuntimeError(f"Group {group} not found in input file.")
         # check if the attributes are present
         for attr in req_attrs[algo]["attrs"]:
-            if attr not in f["models"].attrs.keys():
+            if attr not in f["models"].attrs:
                 raise RuntimeError(f"Attribute {attr} not found in input file.")
         # check if the models are present
         for model_name, model in f["models"].items():
@@ -305,13 +306,13 @@ def check_input_file(
 
             # check if the model is valid
             for attr in req_attrs[algo]["models"]["attrs"]:
-                if attr not in model.attrs.keys():
+                if attr not in model.attrs:
                     raise RuntimeError(
                         f"Attribute {attr} not found in input file for model {model_name}."
                     )
             # check if the datasets are present
             for dataset in req_attrs[algo]["models"]["datasets"]:
-                if dataset not in model.keys():
+                if dataset not in model:
                     raise RuntimeError(
                         f"Dataset {dataset} not found in input file for model {model_name}."
                     )

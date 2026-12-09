@@ -1,7 +1,7 @@
 """Parser for the computational cost recorded in a LAMMPS log file.
 
 Paper I defines the cost of one evaluation as the LAMMPS ``Total wall time``
-multiplied by the number of MPI ranks (core-seconds), including minimisation
+multiplied by the number of MPI ranks (core-seconds), including minimization
 and equilibration. This is the unit of the MFMC budgets.
 """
 

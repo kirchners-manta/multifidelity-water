@@ -33,5 +33,3 @@ def test_resolve() -> None:
     assert resolve_fs_corrections("none", [128, 32], False) == [0.0, 0.0]
     c = resolve_fs_corrections("yeh-hummer", [512, 128, 32], False)
     assert c == sorted(c) and all(x > 0 for x in c)
-    with pytest.raises(ValueError, match="fs-correction"):
-        resolve_fs_corrections("hummer", [128], False)

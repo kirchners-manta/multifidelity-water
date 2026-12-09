@@ -80,8 +80,10 @@ def test_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
             16,
             8,
         ]
-        d = np.array([m[f"model_{k}/diffusion_coeff"][:] for k in (1, 2, 3, 4)])
-        mean, std, rho = mfmc_core.model_statistics(d)
+        d = np.array(
+            [m[f"model_{k}/diffusion_coeff"][:] for k in (1, 2, 3, 4)], dtype=np.float64
+        )
+        _, std, rho = mfmc_core.model_statistics(d)
         assert m["model_3"].attrs["correlation"] == pytest.approx(rho[2])
         assert m["model_1"].attrs["std"] == pytest.approx(std[0])
         cost = m["model_1"].attrs["computation_time"]
@@ -94,12 +96,18 @@ def test_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         n = int(m.attrs["n_models"])
         assert n == len(sel["selected_index"])
         assert list(m.attrs["selected_models"]) == sel["selected_models"]
-        ds = [m[f"model_{k}/diffusion_coeff"][:] for k in range(1, n + 1)]
+        ds = [
+            np.array(m[f"model_{k}/diffusion_coeff"][:], dtype=np.float64)
+            for k in range(1, n + 1)
+        ]
         evals = [int(m[f"model_{k}"].attrs["n_evals"]) for k in range(1, n + 1)]
-        alpha = [float(m[f"model_{k}"].attrs["alpha"]) for k in range(1, n + 1)]
+        m_star = np.array(evals, dtype=np.int64)
+        alpha = np.array(
+            [float(m[f"model_{k}"].attrs["alpha"]) for k in range(1, n + 1)]
+        )
         assert [len(x) for x in ds] == evals
         assert m.attrs["mfmc_estimator"] == pytest.approx(
-            mfmc_core.mfmc_estimate(ds, evals, alpha)
+            mfmc_core.mfmc_estimate(ds, m_star, alpha)
         )
         # default basis: calibration costs
         assert m.attrs["rmse_cost"] == "calibration"
@@ -116,7 +124,7 @@ def test_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         assert list(f["budget"][:]) == [6.0, 20.0]
         assert f["mfmc_estimator"].shape == (2,)
 
-    # a finished run is recognised and nothing is touched
+    # a finished run is recognized and nothing is touched
     before = (wd / "summary.hdf5").stat().st_mtime_ns
     assert console_entry_point(argv(wd)) == 0
     assert "Run complete" in capsys.readouterr().out

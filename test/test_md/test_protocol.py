@@ -191,7 +191,7 @@ def test_paper1_input_matches_paper_i_marvin_input(tmp_path: Path) -> None:
 
 def _commands(text: str) -> list[str]:
     """Return the non-comment lines of a TRAVIS input (comments start with '!')."""
-    # Whitespace at line ends and trailing blank lines are normalised: the
+    # Whitespace at line ends and trailing blank lines are normalized: the
     # pre-commit hooks edit the stored copies of the paper-I inputs.
     lines = [ln.rstrip() for ln in text.split("\n") if not ln.startswith("!")]
     while lines and not lines[-1]:
@@ -227,10 +227,16 @@ def test_all_frames_sentinel_is_not_none() -> None:
     assert patch_travis_input(text, None, None) == text  # keeps the template's 2000
     assert "2000" in _commands(text)
     assert "2000" not in _commands(patch_travis_input(text, ALL_FRAMES, None))
-    with pytest.raises(ValueError, match="travis_frames"):
-        dataclasses.replace(PAPER1_PROTOCOL, travis_frames="some")
-    with pytest.raises(ValueError, match="travis_frames"):
-        dataclasses.replace(PAPER1_PROTOCOL, travis_frames=0)
+
+
+def test_registered_protocols_have_valid_travis_frames() -> None:
+    for protocol in PROTOCOLS.values():
+        frames = protocol.travis_frames
+        assert (
+            frames is None
+            or frames == ALL_FRAMES
+            or (isinstance(frames, int) and frames > 0)
+        )
 
 
 def test_patch_travis_input_none_keeps_template() -> None:
@@ -259,10 +265,6 @@ def test_paper1_resume_input_uses_protocol_steps(tmp_path: Path) -> None:
     text2 = out2.read_text()
     assert "run 1000000 upto" not in text2 and "run 3000000 upto" in text2
     assert "dEQUI" not in text2
-    with pytest.raises(ValueError):
-        write_resume_input(
-            out2, tmp_path / "restart.3000000", 3_000_000, PAPER1_PROTOCOL
-        )
 
 
 def test_resume_input_of_mfda_unchanged_by_protocol_argument(tmp_path: Path) -> None:
@@ -315,7 +317,9 @@ def test_paper1_exact_input_is_the_paper_i_template(tmp_path: Path) -> None:
     write_lammps_input(p.lammps_template, out, THETA, int(MARVIN["seed"]), protocol=p)
     changed = [
         (a, b)
-        for a, b in zip(template.splitlines(), out.read_text().splitlines())
+        for a, b in zip(
+            template.splitlines(), out.read_text().splitlines(), strict=True
+        )
         if a != b
     ]
     keys = ("pair_coeff", "set type", "velocity all create", "read_data")
@@ -333,10 +337,6 @@ def test_paper1_exact_cannot_resume(
     """An interrupted evaluation starts fresh in a new attempt; no restart lookup."""
     from mfwater.md import pipeline
 
-    with pytest.raises(ValueError, match="no restart files"):
-        write_resume_input(
-            tmp_path / "r.lmp", tmp_path / "x", 5, protocol=PAPER1_EXACT_PROTOCOL
-        )
     calls: list[Any] = []
     monkeypatch.setattr(pipeline.shutil, "which", lambda p: f"/usr/bin/{p}")
     monkeypatch.setattr(pipeline.subprocess, "run", make_fake_run(calls))

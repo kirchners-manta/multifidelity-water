@@ -29,6 +29,7 @@ import shlex
 import shutil
 import subprocess
 from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -36,7 +37,6 @@ import numpy as np
 
 from ..msdiff_io import parse_msdiff_d_raw
 from .forward_model import (
-    _check_theta,
     derive_seeds,
     evaluation_key,
     key_hash,
@@ -146,30 +146,31 @@ def _run(
     """
     out_path = cwd / (stdout_name or f"{log_name}.out")
     err_path = cwd / f"{log_name}.err"
-    stdin_handle = open(stdin_file, encoding="utf-8") if stdin_file else None
-    try:
-        with (
-            open(out_path, "w", encoding="utf-8") as out,
-            open(err_path, "w", encoding="utf-8") as err,
-        ):
-            subprocess.run(
-                list(args),
-                cwd=cwd,
-                check=True,
-                stdin=stdin_handle if stdin_handle else subprocess.DEVNULL,
-                stdout=out,
-                stderr=err,
-            )
-    except subprocess.CalledProcessError as exc:
-        raise RuntimeError(
-            f"Command {' '.join(args)!r} failed with exit code {exc.returncode}. "
-            f"See {out_path} and {err_path}."
-        ) from exc
-    except FileNotFoundError as exc:
-        raise RuntimeError(f"Command {args[0]!r} not found (cwd {cwd}).") from exc
-    finally:
-        if stdin_handle:
-            stdin_handle.close()
+    with (
+        open(stdin_file, encoding="utf-8")
+        if stdin_file
+        else nullcontext() as stdin_handle
+    ):
+        try:
+            with (
+                open(out_path, "w", encoding="utf-8") as out,
+                open(err_path, "w", encoding="utf-8") as err,
+            ):
+                subprocess.run(
+                    list(args),
+                    cwd=cwd,
+                    check=True,
+                    stdin=stdin_handle if stdin_handle else subprocess.DEVNULL,
+                    stdout=out,
+                    stderr=err,
+                )
+        except subprocess.CalledProcessError as exc:
+            raise RuntimeError(
+                f"Command {' '.join(args)!r} failed with exit code {exc.returncode}. "
+                f"See {out_path} and {err_path}."
+            ) from exc
+        except FileNotFoundError as exc:
+            raise RuntimeError(f"Command {args[0]!r} not found (cwd {cwd}).") from exc
 
 
 def write_lammps_input(
@@ -278,21 +279,8 @@ def write_resume_input(
         Timestep of ``restart_file``.
     protocol : MDProtocol, optional
         Protocol of the interrupted run (default: MFDA).
-
-    Raises
-    ------
-    ValueError
-        If the protocol has no restart files (``restart_every`` is None) or
-        ``restart_step`` is not in ``[0, protocol.prod_end_step)`` (``run
-        upto`` with a target in the past is an error in LAMMPS).
     """
-    if protocol.restart_every is None:
-        raise ValueError(f"Protocol {protocol.name!r} has no restart files to resume.")
     eq_end, prod_end = protocol.eq_end_step, protocol.prod_end_step
-    if not 0 <= restart_step < prod_end:
-        raise ValueError(
-            f"Cannot resume from step {restart_step}: must be in [0, {prod_end})."
-        )
     lines = [
         RESUME_HEADER.replace("{template}", protocol.lammps_template.name),
         f'read_restart "{restart_file.resolve()}"\n',
@@ -644,7 +632,7 @@ class MDForwardModel:
     ``PATH`` (on Marvin: ``module load LAMMPS/23Jun2022-foss-2022a-kokkos``).
     The TRAVIS input is the user's template
     ``algo_chemical_model/data/travis_input_msd.txt`` (fixed cell, 1000 fs
-    between frames, atom ``#2`` = molecular centre of mass, confirmed by the
+    between frames, atom ``#2`` = molecular center of mass, confirmed by the
     user). MFDA writes a patched copy into ``msd/`` that reads
     the frames and correlation depth of the protocol; the shared template is not
     modified. Run lengths, dump interval and the TRAVIS settings are those of
@@ -764,24 +752,12 @@ class MDForwardModel:
         -------
         int
             Ranks from the ``ncpu`` override, else from ``calc_cpus``.
-
-        Raises
-        ------
-        ValueError
-            If the override returns something other than an integer >= 1.
         """
         if self.ncpu is None:
-            ranks = calc_cpus(n_molecules)
-        elif isinstance(self.ncpu, Mapping):
-            ranks = self.ncpu.get(n_molecules, calc_cpus(n_molecules))
-        else:
-            ranks = self.ncpu(n_molecules)
-        if int(ranks) != ranks or int(ranks) < 1:
-            raise ValueError(
-                f"Number of MPI ranks for N={n_molecules} must be an integer >= 1, "
-                f"got {ranks!r}."
-            )
-        return int(ranks)
+            return calc_cpus(n_molecules)
+        if isinstance(self.ncpu, Mapping):
+            return self.ncpu.get(n_molecules, calc_cpus(n_molecules))
+        return self.ncpu(n_molecules)
 
     def _required_programs(self) -> list[str]:
         """Return the executables needed for one evaluation."""
@@ -983,10 +959,7 @@ class MDForwardModel:
         ------
         RuntimeError
             If a program is missing or a step fails.
-        ValueError
-            If ``theta`` or ``seeds`` are invalid.
         """
-        theta = _check_theta(theta)
         self.last_cost = None
         for prog in self._required_programs():
             if shutil.which(prog) is None:
@@ -1028,7 +1001,7 @@ class MDForwardModel:
             self.last_attempt_dirs = [attempt]
             self._run_lammps(n_molecules, simout, "input.lmp")
             self.last_cost = self._record_cost([attempt])
-            return self._analyse(msd, "../simout/prod.lammpstrj")
+            return self._analyze(msd, "../simout/prod.lammpstrj")
 
         step, restart_file = point
         # Record the source first: previous attempts are only read, never changed.
@@ -1049,7 +1022,7 @@ class MDForwardModel:
             last_step=self.protocol.prod_end_step,
             spacing=self.protocol.dump_every,
         )
-        return self._analyse(msd, COMBINED_TRAJECTORY)
+        return self._analyze(msd, COMBINED_TRAJECTORY)
 
     def _record_cost(self, attempts: Sequence[Path]) -> dict[str, Any]:
         """Read the cost of an evaluation from the LAMMPS logs of its attempts.
@@ -1188,7 +1161,7 @@ class MDForwardModel:
         if not (simout / "prod.lammpstrj").exists():
             raise RuntimeError(f"LAMMPS did not write {simout / 'prod.lammpstrj'}.")
 
-    def _analyse(self, msd: Path, trajectory: str) -> float:
+    def _analyze(self, msd: Path, trajectory: str) -> float:
         """Run TRAVIS and msdiff (as in paper I) and parse D.
 
         msdiff reads the box lengths from ``travis.log`` in ``msd`` (the stdout

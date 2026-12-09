@@ -127,7 +127,7 @@ def build_settings(cfg: MFMCRunConfig, seed: int) -> dict[str, Any]:
     Returns
     -------
     dict
-        JSON-serialisable manifest content.
+        JSON-serializable manifest content.
     """
     return {
         "algorithm": "mfmc-run",
@@ -456,7 +456,7 @@ def run_calibration(
         for n in cfg.molecules
     ]
     cal = build_calibration(cfg.molecules, evaluations, samples)
-    created = write_hdf5_once(path, lambda f: write_calibration(f, cal))
+    created = write_hdf5_once(path, lambda f: write_calibration(f, cal, samples))
     print(f"{'Wrote' if created else 'Verified existing'} {path}.")
     return cal
 
@@ -825,7 +825,8 @@ def _print_results(
     )
     for r in results:
         models = ", ".join(
-            f"N={cal.molecules[i]}:{int(m)}" for i, m in zip(r.selected, r.m_star)
+            f"N={cal.molecules[i]}:{int(m)}"
+            for i, m in zip(r.selected, r.m_star, strict=True)
         )
         print(
             f"{r.budget:12g}  {r.estimator:12.4f}  {r.errors[rmse_cost]:10.4f}  "

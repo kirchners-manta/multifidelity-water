@@ -100,10 +100,13 @@ def test_existing_file_no_overwrite(
     args = p.parse_args(["-a", "build", "-o", str(file_path)])
 
     monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
-    with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
-        with patch("builtins.input", return_value="n"):
-            with pytest.raises(RuntimeError):
-                build_default_input(args)
+    with (
+        redirect_stdout(StringIO()),
+        redirect_stderr(StringIO()),
+        patch("builtins.input", return_value="n"),
+        pytest.raises(RuntimeError),
+    ):
+        build_default_input(args)
 
 
 def test_existing_file_overwrite(
@@ -116,10 +119,13 @@ def test_existing_file_overwrite(
     args = p.parse_args(["-a", "build", "-o", str(file_path)])
 
     monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
-    with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
-        with patch("builtins.input", return_value="y"):
-            build_default_input(args)
-            assert file_path.exists()  # Check if overwritten
+    with (
+        redirect_stdout(StringIO()),
+        redirect_stderr(StringIO()),
+        patch("builtins.input", return_value="y"),
+    ):
+        build_default_input(args)
+        assert file_path.exists()  # Check if overwritten
 
 
 def test_existing_file_non_interactive_refuses(
@@ -131,9 +137,11 @@ def test_existing_file_non_interactive_refuses(
     args = p.parse_args(["-a", "build", "-o", str(file_path)])
 
     monkeypatch.setattr("sys.stdin.isatty", lambda: False, raising=False)
-    with patch("builtins.input", side_effect=AssertionError("input() was called")):
-        with pytest.raises(RuntimeError, match="not interactive"):
-            build_default_input(args)
+    with (
+        patch("builtins.input", side_effect=AssertionError("input() was called")),
+        pytest.raises(RuntimeError, match="not interactive"),
+    ):
+        build_default_input(args)
     assert file_path.read_text() == "existing content"
 
 
@@ -152,13 +160,16 @@ def test_check_no_models_directory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Test that check_input_file raises an error if no models directory is present."""
-    with redirect_stderr(StringIO()), redirect_stdout(StringIO()):
-        with pytest.raises(FileNotFoundError):
-            monkeypatch.chdir(tmp_path)
-            build_default_input(
-                p.parse_args(["-a", "build", "-o", str(tmp_path / "input.hdf5")])
-            )
-            check_input_file(tmp_path / "input.hdf5", "chemmodel-post")
+    with (
+        redirect_stderr(StringIO()),
+        redirect_stdout(StringIO()),
+        pytest.raises(FileNotFoundError),
+    ):
+        monkeypatch.chdir(tmp_path)
+        build_default_input(
+            p.parse_args(["-a", "build", "-o", str(tmp_path / "input.hdf5")])
+        )
+        check_input_file(tmp_path / "input.hdf5", "chemmodel-post")
 
 
 def test_check_input_file_validates_model_contents(tmp_path: Path) -> None:
@@ -173,9 +184,12 @@ def test_check_input_file_validates_model_contents(tmp_path: Path) -> None:
         model.attrs["n_evals"] = 10
         model.attrs["n_molecules"] = 100
 
-    with redirect_stderr(StringIO()), redirect_stdout(StringIO()):
-        with pytest.raises(RuntimeError):
-            check_input_file(input_file, "mfmc-prep")
+    with (
+        redirect_stderr(StringIO()),
+        redirect_stdout(StringIO()),
+        pytest.raises(RuntimeError),
+    ):
+        check_input_file(input_file, "mfmc-prep")
 
 
 def test_overwrite_flag_replaces_without_prompt(
@@ -188,12 +202,14 @@ def test_overwrite_flag_replaces_without_prompt(
     assert args.overwrite is True
 
     monkeypatch.setattr("sys.stdin.isatty", lambda: False, raising=False)
-    with patch("builtins.input", side_effect=AssertionError("input() was called")):
-        with redirect_stdout(StringIO()):
-            build_default_input(args)
+    with (
+        patch("builtins.input", side_effect=AssertionError("input() was called")),
+        redirect_stdout(StringIO()),
+    ):
+        build_default_input(args)
     assert file_path.read_bytes().startswith(b"\x89HDF")
 
 
 def test_overwrite_default_is_false() -> None:
-    """Without the flag the behaviour is unchanged."""
+    """Without the flag the behavior is unchanged."""
     assert p.parse_args(["-a", "build"]).overwrite is False

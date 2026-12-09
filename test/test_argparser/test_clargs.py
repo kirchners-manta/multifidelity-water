@@ -22,13 +22,13 @@ def test_defaults() -> None:
         # parse the default arguments
         args = p.parse_args([])
 
-        assert args.algorithm == None
-        assert args.input == None
+        assert args.algorithm is None
+        assert args.input is None
         assert args.output == "default.hdf5"
-        assert args.orthoboxy == False
+        assert not args.orthoboxy
         assert args.n_models == 6
-        assert args.n_molecules == None
-        assert args.n_evals == None
+        assert args.n_molecules is None
+        assert args.n_evals is None
         assert args.budget == 0
 
 

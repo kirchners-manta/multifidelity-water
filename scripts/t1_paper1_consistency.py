@@ -259,7 +259,7 @@ def check_calibration(
         checks.append(Check(rel, "model names in descending n_molecules order", 1, 0))
 
     D32 = np.array(cal.datasets["diffusion_coeff"])
-    mean, std, rho = core.model_statistics(D32)
+    mean, std, rho = core.model_statistics(D32.astype(np.float64))
     checks.append(
         Check(rel, "mean vs attrs", rel_dev(mean, cal.attrs["mean"]), RTOL_F32)
     )
@@ -283,7 +283,7 @@ def check_calibration(
     sigma_a = cal.attrs["std"]
     rho_a = cal.attrs["correlation"]
     w = cal.attrs["computation_time"]
-    sel, v_star = core.select_models(sigma_a[0], rho_a, w)
+    sel, _ = core.select_models(sigma_a[0], rho_a, w)
     gam = core.gamma(rho_a[list(sel)], w[list(sel)])
     sel_re, _ = core.select_models(std[0], rho, w)
     if sel_re != sel:
@@ -518,7 +518,7 @@ def check_performance(
     D_sel = np.array(
         [perf.datasets["diffusion_coeff_initial"][i] for i in range(len(rho_p))]
     )
-    _, std_r, rho_r = core.model_statistics(D_sel)
+    _, _, rho_r = core.model_statistics(D_sel.astype(np.float64))
     try:
         m_re, _ = core.allocate(rho_r[order_arr], w_cal[order_arr], budget)
         dev_m = float(np.max(np.abs(m_re - m_stored)))
@@ -547,7 +547,7 @@ def check_performance(
     # --- estimator
     diffs = [perf.datasets["diffusion_coeff"][i] for i in order]
     evals = perf.attrs["n_evals"][order_arr]
-    if any(len(d) != int(m) for d, m in zip(diffs, evals)):
+    if any(len(d) != int(m) for d, m in zip(diffs, evals, strict=True)):
         checks.append(Check(rel, "len(diffusion_coeff) == n_evals", 1, 0))
     est_stored = float(perf.root_attrs["mfmc_estimator"])
     est_f32 = legacy_estimator_f32(
@@ -570,7 +570,8 @@ def check_performance(
             RTOL_EXACT,
         )
     )
-    est_core = core.mfmc_estimate(diffs, m_stored, alpha_stored)
+    diffs64 = [d.astype(np.float64) for d in diffs]
+    est_core = core.mfmc_estimate(diffs64, m_stored, alpha_stored)
     checks.append(
         Check(
             rel,
@@ -579,7 +580,7 @@ def check_performance(
             RTOL_F32,
         )
     )
-    est_corrected = core.mfmc_estimate(diffs, m_stored, alpha_correct)
+    est_corrected = core.mfmc_estimate(diffs64, m_stored, alpha_correct)
     dev_est_bug = rel_dev(est_corrected, est_stored)
 
     # --- RMSE: legacy used the computation_time stored in the oms file at mfmc time
@@ -674,7 +675,7 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             bad = [c for c in pchecks if not c.ok]
             perf_rows.append(
-                f"{str(ppath.parent.relative_to(root)):<26} p={pinfo['budget']:.0e} "
+                f"{ppath.parent.relative_to(root)!s:<26} p={pinfo['budget']:.0e} "
                 f"models={pinfo['n_models']} m*={pinfo['m']} "
                 f"rho-order!=name-order={'yes' if pinfo['reordered'] else 'no':<3} "
                 f"alpha dev(correct)={pinfo['alpha_dev_correct']:.1e} "

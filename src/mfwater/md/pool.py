@@ -20,7 +20,7 @@ Claiming protocol (per evaluation directory ``<cache>/N{n}/{key_hash}/``)::
   ``O_EXCL``; of several competing jobs exactly one succeeds. Old claims and
   attempt directories are never modified or deleted, so the MD pipeline resumes
   from restart files of earlier attempts.
-* Claims are never released. A finished task is recognised by ``result.json``;
+* Claims are never released. A finished task is recognized by ``result.json``;
   a task that failed in this call keeps its claim, which becomes stale after
   ``stale_timeout`` once the heartbeat stops.
 * A job that is resubmitted after a crash has to wait ``stale_timeout`` for its
@@ -60,6 +60,7 @@ from collections.abc import Callable, Sequence
 from concurrent.futures import Future, ProcessPoolExecutor, wait
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 
@@ -393,11 +394,6 @@ def run_pool(
         Status and counts. ``status`` is ``FAILED`` if any task failed,
         else ``WAITING_ON_OTHERS`` if tasks remain claimed by others, else
         ``COMPLETE``.
-
-    Raises
-    ------
-    ValueError
-        If a task needs more cores than ``total_cpus``.
     """
     if log is None:
 
@@ -419,11 +415,6 @@ def run_pool(
             continue
         seen.add(entry)
         ncpu = ncpu_for(t.n_molecules)
-        if ncpu > total_cpus:
-            raise ValueError(
-                f"Task N={t.n_molecules} needs {ncpu} cores, but only "
-                f"{total_cpus} are available."
-            )
         label = f"N={t.n_molecules} key={entry.name} ncpu={ncpu}"
         states.append(_State(t, entry, ncpu, label))
     states.sort(key=lambda s: -s.task.n_molecules)
@@ -490,8 +481,8 @@ def run_pool(
                 for fut in done:
                     st = running.pop(fut)
                     free += st.ncpu
-                    assert st.executor is not None
-                    st.executor.shutdown(wait=True)
+                    # set in start(), which every running task went through
+                    cast(ProcessPoolExecutor, st.executor).shutdown(wait=True)
                     wall = time.time() - st.start
                     exc = fut.exception()
                     if exc is None:

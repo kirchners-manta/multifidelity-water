@@ -124,7 +124,7 @@ def test_performance_file_reproduced(t1: ModuleType, path: Path) -> None:
     est = core.mfmc_estimate(perf.datasets["diffusion_coeff"], m, alpha)
     assert est == pytest.approx(float(perf.root_attrs["mfmc_estimator"]), rel=1e-5)
 
-    # RMSE uses the performance-run costs stored in the file (legacy behaviour)
+    # RMSE uses the performance-run costs stored in the file (legacy behavior)
     err = core.mfmc_rmse(sigma[0], rho, perf.attrs["computation_time"], budget)
     assert err == pytest.approx(float(perf.root_attrs["mfmc_error"]), rel=1e-6)
 

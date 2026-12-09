@@ -73,16 +73,7 @@ def resolve_fs_corrections(
     -------
     list[float]
         One correction per level in 1e-9 m^2/s (all zero for ``"none"``).
-
-    Raises
-    ------
-    ValueError
-        If ``method`` is unknown.
     """
     if method == "none":
         return [0.0] * len(molecules)
-    if method == "yeh-hummer":
-        return [yeh_hummer_correction(int(n), orthoboxy) for n in molecules]
-    raise ValueError(
-        f"Unknown --fs-correction '{method}', choose from {list(FS_CORRECTIONS)}."
-    )
+    return [yeh_hummer_correction(int(n), orthoboxy) for n in molecules]

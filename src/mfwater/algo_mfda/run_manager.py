@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import secrets
 import subprocess
 import time
 from collections.abc import Sequence
@@ -56,7 +57,7 @@ MANIFEST_NAME = "manifest.json"
 #: change alters the results of a replay with identical settings (a restart
 #: would then silently mix old cached evaluations with new chain logic).
 #: 1 = initial scheme, 2 = burn-in added to the chain length,
-#: 3 = MD protocol (250 ps equilibration + 1 ns production, longer minimiser cap),
+#: 3 = MD protocol (250 ps equilibration + 1 ns production, longer minimizer cap),
 #: 4 = per-level likelihood with likelihood width t_k and finite-size correction C_k,
 #: 5 = experimental variance of the likelihood is the squared standard deviation of
 #: the reference values instead of the squared standard error. The bump also covers
@@ -105,21 +106,14 @@ def make_inner_model(settings: dict[str, Any], cache_dir: Path) -> ForwardModel:
     -------
     ForwardModel
         The forward model.
-
-    Raises
-    ------
-    ValueError
-        If the forward model name is unknown.
     """
     if settings["forward_model"] == "dummy":
         return DummyForwardModel()
-    if settings["forward_model"] == "md":
-        return MDForwardModel(
-            cache_dir,
-            orthoboxy=settings["orthoboxy"],
-            lammps_cmd=settings["lammps_cmd"],
-        )
-    raise ValueError(f"Unknown forward model '{settings['forward_model']}'.")
+    return MDForwardModel(
+        cache_dir,
+        orthoboxy=settings["orthoboxy"],
+        lammps_cmd=settings["lammps_cmd"],
+    )
 
 
 def _git_hash() -> str | None:
@@ -181,7 +175,7 @@ def build_settings(args: argparse.Namespace, seed: int) -> dict[str, Any]:
     Returns
     -------
     dict
-        JSON-serialisable settings, the content of the manifest.
+        JSON-serializable settings, the content of the manifest.
     """
     molecules = as_int_list(args.n_molecules)
     # resolved C_k are stored too: replay depends on the numbers, not only on the name
@@ -408,11 +402,8 @@ def prepare_run(args: argparse.Namespace) -> tuple[Path, dict[str, Any], bool]:
         archive_config(workdir, args.config)
         return workdir, settings, True
 
-    seed = (
-        int(args.seed)
-        if args.seed is not None
-        else int(np.random.SeedSequence().entropy)
-    )
+    # 128 random bits from the OS, as np.random.SeedSequence draws without a seed
+    seed = int(args.seed) if args.seed is not None else secrets.randbits(128)
     settings = build_settings(args, seed)
     workdir.mkdir(parents=True, exist_ok=True)
     write_manifest(manifest, settings)
@@ -467,7 +458,7 @@ def _run_one_chain(
     forward = ReplicatedForwardModel(
         lambda: make_inner_model(settings, cache_dir),
         cache_dir,
-        dict(zip(config.molecules, config.replicas)),
+        dict(zip(config.molecules, config.replicas, strict=True)),
     )
     rng = np.random.default_rng([settings["seed"], chain])
 

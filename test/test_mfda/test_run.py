@@ -389,7 +389,7 @@ def test_missing_likelihood_options_are_errors(tmp_path: Path) -> None:
         build_config(parser().parse_args(base + ["--fs-correction", "none"]))
     with pytest.raises(ValueError, match="--fs-correction is required"):
         build_config(parser().parse_args(base + ["--likelihood-widths", "0", "0"]))
-    with pytest.raises(ValueError, match="one value per level"):
+    with pytest.raises(ValueError, match="Expected 2 values for likelihood_widths"):
         build_config(
             parser().parse_args(
                 base + ["--likelihood-widths", "0", "--fs-correction", "none"]

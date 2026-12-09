@@ -21,6 +21,8 @@ git clone git@github.com:kirchners-manta/multifidelity-water.git
 cd multifidelity-water
 pip install .
 ```
+The package metadata, dependencies and tool settings are all in `pyproject.toml`.
+For development, install the conda environment with `conda env create -f environment.yaml` (conda-forge only) and then `pip install -e .`.
 
 ## Usage
 The tool can be used from the command line:
@@ -156,7 +158,7 @@ Optionally, instead of cubic simulation boxes (which is the default), the user c
 
 After executing the `chemmod-prep` algorithm, the user can run the simulations in parallel on the cluster (not included in this code).
 When completed, the mean squared displacement (MSD) and the diffusion coefficient can be calculated using [TRAVIS](http://www.travis-analyzer.de/) and [msdiff](https://github.com/kirchners-manta/msdiff) (not included in this code).
-Please note that when specifying the `--orthoboxy` option, the TRAVIS and msdiff anlyses have to be adjusted accordingly, as the simulation box is not cubic anymore.
+Please note that when specifying the `--orthoboxy` option, the TRAVIS and msdiff analyses have to be adjusted accordingly, as the simulation box is not cubic anymore.
 
 The evaluations are created below `--models-dir` (default `models`).
 The `chemmodel-prep` algorithm cannot be executed several times on the same input file, as it would draw new random parameters.
@@ -438,7 +440,7 @@ If the newest attempt of an evaluation has no finished analysis but has restart 
 Several interruptions in a row are followed back through `resume_from.txt`. A restart file is used only if its size equals that of the next-older one (all restart files of an evaluation have the same size); a smaller, probably truncated newest file (e.g. job killed while writing) is skipped with a `Warning:` and never modified or deleted, and without any valid restart file the evaluation starts fresh in a new attempt. This size check is a heuristic (see `select_restart_file`). Without any restart file the evaluation starts fresh in a new attempt, as before.
 For a resumed evaluation the production trajectory is spread over several attempts; TRAVIS reads the new file `msd/prod_combined.lammpstrj` (frames of the earlier attempts below the restart step plus all frames of the resumed run, 1001 frames, spacing 1000 steps; the build fails if there is a gap).
 `result.json` lists all attempts used in `attempt_dirs` (`attempt_dir` is the last one).
-A resumed trajectory is not bitwise identical to an uninterrupted one (neighbour lists, PPPM, MPI layout); this is acceptable because every (N, theta), and with replicas every replica of it, is evaluated once.
+A resumed trajectory is not bitwise identical to an uninterrupted one (neighbor lists, PPPM, MPI layout); this is acceptable because every (N, theta), and with replicas every replica of it, is evaluated once.
 A run whose summary file exists is complete and is refused.
 
 **Smoke test.** `mfwater -a mfda-smoke --forward-model md --molecules 32 --workdir ./smoke_run` runs one MD evaluation at the OPC3 parameters and prints D.
@@ -514,7 +516,7 @@ HDF5 schema (names as in paper I; sort models by the attribute `n_molecules`, ne
 - Evaluations with an incomplete cost (a killed attempt has no `Total wall time`) still count for D but are excluded from `w`; the number per model is stored (`n_cost_excluded`) and printed at the end of each phase. If all evaluations of a model are excluded, the run stops with an error.
 
 **Protocols.**
-- `paper1`: paper-I LAMMPS input (1 ns + 2 ns, minimiser caps 100/1000) plus `restart 100000` and `run ... upto`, so that interrupted runs resume from restart files. TRAVIS reads **all** frames (empty answer to "How many trajectory frames to read", 2001 frames incl. frame 0) with depth 600; the non-comment lines of the generated TRAVIS inputs equal the paper-I post-processing inputs. (The shared template `travis_input_msd.txt` says 2000 frames: `travis_frames = None` in a protocol keeps that answer, the sentinel `ALL_FRAMES` writes the blank one.)
+- `paper1`: paper-I LAMMPS input (1 ns + 2 ns, minimizer caps 100/1000) plus `restart 100000` and `run ... upto`, so that interrupted runs resume from restart files. TRAVIS reads **all** frames (empty answer to "How many trajectory frames to read", 2001 frames incl. frame 0) with depth 600; the non-comment lines of the generated TRAVIS inputs equal the paper-I post-processing inputs. (The shared template `travis_input_msd.txt` says 2000 frames: `travis_frames = None` in a protocol keeps that answer, the sentinel `ALL_FRAMES` writes the blank one.)
 - `paper1-exact`: bitwise replay of paper I. The LAMMPS template is the unchanged paper-I `input.lmp` (no `restart`, no `upto`; only the `read_data` path is rewritten, which is harmless). Replayed trajectories were bitwise identical to paper I until the first `restart` write, which perturbs at round-off level. Hence **no resume**: an interrupted evaluation starts again in a new `attempt_{k}` (old attempts are kept, never deleted). TRAVIS as in `paper1`.
 - `mfda`: shortened protocol of the MFDA algorithm.
 

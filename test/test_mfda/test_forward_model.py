@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import shutil
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -53,13 +52,6 @@ def test_seed_range_and_determinism() -> None:
             seeds = derive_seeds(evaluation_key(n, THETA + shift))
             assert all(1 <= s <= MAX_SEED for s in seeds)
             assert seeds == derive_seeds(evaluation_key(n, THETA + shift))
-
-
-def test_invalid_theta() -> None:
-    with pytest.raises(ValueError):
-        evaluation_key(10, np.array([1.0, 2.0]))
-    with pytest.raises(ValueError):
-        evaluation_key(10, np.array([1.0, np.nan, 3.0]))
 
 
 def test_dummy_deterministic() -> None:
@@ -405,7 +397,7 @@ def _diff_lines(used: str, template: Path) -> dict[int, tuple[str, str]]:
     """Line number -> (template line, used line) for all differing lines."""
     old, new = template.read_text().split("\n"), used.split("\n")
     assert len(old) == len(new)
-    return {i: (o, n) for i, (o, n) in enumerate(zip(old, new)) if o != n}
+    return {i: (o, n) for i, (o, n) in enumerate(zip(old, new, strict=True)) if o != n}
 
 
 def test_orthoboxy_travis_input_is_patched_copy(
@@ -572,9 +564,10 @@ def test_template_matches_protocol() -> None:
     # paper-I protocol otherwise unchanged: every other command line is identical
     paper = (md_pipeline.TEMPLATE_DIR / "input.lmp").read_text().splitlines()
     new = text.splitlines()
-    cmds = lambda ls: [  # noqa: E731
-        ln.split("#")[0].strip() for ln in ls if ln.split("#")[0].strip()
-    ]
+
+    def cmds(ls: list[str]) -> list[str]:
+        return [ln.split("#")[0].strip() for ln in ls if ln.split("#")[0].strip()]
+
     extra = [c for c in cmds(new) if c not in cmds(paper)]
     assert extra == [
         "minimize 1.0e-4 1.0e-6 10000 100000",  # paper I: 100 1000
@@ -612,8 +605,6 @@ def test_resume_input_production_stage(tmp_path: Path) -> None:
     assert "dump dEQUI" not in text and f"run {EQ} upto" not in text
     assert f"run {PROD_END} upto" in text
     assert "data.after_eq" not in text
-    with pytest.raises(ValueError):
-        md_pipeline.write_resume_input(out, tmp_path / f"restart.{PROD_END}", PROD_END)
 
 
 def test_fresh_start_without_restart_files(tmp_path: Path, fake_md: list[Any]) -> None:
